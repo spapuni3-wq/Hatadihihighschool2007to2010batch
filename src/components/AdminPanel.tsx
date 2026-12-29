@@ -124,10 +124,12 @@ export function AdminPanel({
   onUpdateMember,
   onDeleteMember,
 }: AdminPanelProps) {
-  const { user, isAdmin, signingIn, signInWithGoogle, signOutUser } = useAuth();
+  const { user, isAdmin, signingIn, authError: googleAuthError, signInWithGoogle, signOutUser } =
+    useAuth();
 
   // Server-verified in-memory admin session token (never saved in localStorage/sessionStorage)
   const [sessionToken, setSessionToken] = useState<string | null>(null);
+  const [apiAvailable, setApiAvailable] = useState(true);
   const [authStatusLoading, setAuthStatusLoading] = useState(false);
   const [authMode, setAuthMode] = useState<AuthMode>('env');
   const [unlocked, setUnlocked] = useState(false);
@@ -226,10 +228,13 @@ export function AdminPanel({
       const res = await fetch('/api/admin/status', {
         headers: tokenToCheck ? { Authorization: `Bearer ${tokenToCheck}` } : {},
       });
-      if (!res.ok) {
+      const contentType = res.headers.get('content-type') || '';
+      if (!res.ok || !contentType.includes('application/json')) {
+        setApiAvailable(false);
         setUnlocked(false);
         return;
       }
+      setApiAvailable(true);
       const data = (await res.json()) as {
         configured?: boolean;
         mode?: AuthMode;
@@ -243,6 +248,7 @@ export function AdminPanel({
         setSessionToken(null);
       }
     } catch {
+      setApiAvailable(false);
       setUnlocked(false);
     } finally {
       setAuthStatusLoading(false);
@@ -306,6 +312,8 @@ export function AdminPanel({
     [cloudPhotos]
   );
 
+  const effectiveUnlocked = unlocked || (!apiAvailable && isAdmin);
+
   if (!open) return null;
 
   const handleUnlockSubmit = async (e: FormEvent) => {
@@ -322,6 +330,11 @@ export function AdminPanel({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password: passwordInput }),
       });
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        setApiAvailable(false);
+        return;
+      }
       const data = (await res.json()) as {
         ok?: boolean;
         token?: string;
@@ -339,6 +352,7 @@ export function AdminPanel({
       setConfirmSetupInput('');
       setShowPassword(false);
     } catch {
+      setApiAvailable(false);
       setAuthError('Unable to verify right now.');
     } finally {
       setAuthSubmitting(false);
@@ -363,6 +377,11 @@ export function AdminPanel({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password: passwordInput }),
       });
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        setApiAvailable(false);
+        return;
+      }
       const data = (await res.json()) as {
         ok?: boolean;
         token?: string;
@@ -380,6 +399,7 @@ export function AdminPanel({
       setConfirmSetupInput('');
       setShowPassword(false);
     } catch {
+      setApiAvailable(false);
       setAuthError('Unable to save right now.');
     } finally {
       setAuthSubmitting(false);
@@ -407,6 +427,8 @@ export function AdminPanel({
       } catch {
         // Ignore network hiccup on logout
       }
+    } else if (!apiAvailable && isAdmin) {
+      await signOutUser();
     }
   };
 
@@ -528,8 +550,8 @@ export function AdminPanel({
     }
   };
 
-  // Minimal Password Lock Screen — strictly zero instructions or hints
-  if (!unlocked) {
+  // Minimal Lock Screen — strictly zero password hints or instructions
+  if (!effectiveUnlocked) {
     return (
       <div
         role="dialog"
@@ -565,6 +587,34 @@ export function AdminPanel({
             {authStatusLoading ? (
               <div className="py-8 flex justify-center">
                 <RefreshCw className="w-6 h-6 text-amber-300 animate-spin" aria-hidden="true" />
+              </div>
+            ) : !apiAvailable ? (
+              <div className="space-y-4">
+                {user && !isAdmin && (
+                  <p role="alert" className="text-xs font-semibold text-rose-300 text-center">
+                    Access denied for {user.email}.
+                  </p>
+                )}
+                {googleAuthError && (
+                  <p role="alert" className="text-xs font-semibold text-rose-300 text-center">
+                    {googleAuthError}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void signInWithGoogle()}
+                  disabled={signingIn}
+                  className="w-full btn-3d btn-3d-mustard min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold cursor-pointer disabled:opacity-60"
+                >
+                  <LogIn className="w-4 h-4" aria-hidden="true" />
+                  <span>
+                    {signingIn
+                      ? 'Signing in...'
+                      : user && !isAdmin
+                        ? 'Switch Google Account'
+                        : 'Sign in with Google'}
+                  </span>
+                </button>
               </div>
             ) : authMode === 'unconfigured' ? (
               <form onSubmit={(e) => void handleSetupSubmit(e)} className="space-y-4">
@@ -1821,7 +1871,11 @@ export function AdminPanel({
                     Admin Password
                   </h3>
                 </div>
-                {authMode === 'env' ? (
+                {!apiAvailable ? (
+                  <p className="text-sm text-ink-muted">
+                    Protected via verified Google Admin sign-in on static hosting.
+                  </p>
+                ) : authMode === 'env' ? (
                   <p className="text-sm text-ink-muted">
                     Managed via server environment variable (`ADMIN_PASSWORD`).
                   </p>
