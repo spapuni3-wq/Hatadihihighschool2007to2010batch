@@ -1,0 +1,484 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { CheckCircle2, Info, X } from 'lucide-react';
+import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { AnimatedBackground3D } from './components/AnimatedBackground3D';
+import { Navbar } from './components/Navbar';
+import { HeroSection } from './components/HeroSection';
+import { PhotoGallery } from './components/PhotoGallery';
+import { PhotoLightbox } from './components/PhotoLightbox';
+import { MessageBoard } from './components/MessageBoard';
+import { HighlightsSection } from './components/HighlightsSection';
+import { MemoryShowcase3D } from './components/MemoryShowcase3D';
+import { AdminPanel } from './components/AdminPanel';
+import { FriendsDatabaseSection } from './components/FriendsDatabaseSection';
+import { MobileNavBar } from './components/MobileNavBar';
+import { RegisterModal } from './components/RegisterModal';
+import { AddPhotoModal } from './components/AddPhotoModal';
+import { Footer } from './components/Footer';
+import { FEATURED_MESSAGES, FEATURED_PHOTOS } from './data/starterContent';
+import {
+  createMessagePost,
+  createPhotoRecord,
+  deleteMemberAndContact,
+  deleteMessagePost,
+  deletePhotoRecord,
+  fetchMemberContactsForAdmin,
+  fetchPublicMembers,
+  fetchPublicMessages,
+  fetchPublicPhotos,
+  fetchUserLikedPhotoIds,
+  togglePhotoLikeAtomic,
+  updateMemberProfile,
+  updateMessagePost,
+  updatePhotoMetadata,
+  type CreatePhotoInput,
+} from './lib/scrapbookApi';
+import { downloadImageAsset, isQuotaError } from './lib/imageUtils';
+import type {
+  MaritalStatus,
+  MemberContactRecord,
+  MemberProfileRecord,
+  MessageMood,
+  MessageRecord,
+  NoteColor,
+  PhotoCategory,
+  PhotoRecord,
+} from './types/scrapbook';
+
+interface ToastNotice {
+  id: number;
+  tone: 'success' | 'info' | 'error';
+  text: string;
+}
+
+function ScrapbookContent() {
+  const { user, isAdmin, signInWithGoogle } = useAuth();
+
+  const [cloudPhotos, setCloudPhotos] = useState<PhotoRecord[]>([]);
+  const [cloudMessages, setCloudMessages] = useState<MessageRecord[]>([]);
+  const [members, setMembers] = useState<MemberProfileRecord[]>([]);
+  const [memberContacts, setMemberContacts] = useState<MemberContactRecord[]>([]);
+  const [likedPhotoIds, setLikedPhotoIds] = useState<Set<string>>(new Set());
+
+  const [loadingData, setLoadingData] = useState(true);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState(false);
+  const [registerOpen, setRegisterOpen] = useState(false);
+  const [activeLightboxId, setActiveLightboxId] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastNotice | null>(null);
+
+  const showToast = useCallback(
+    (text: string, tone: ToastNotice['tone'] = 'success') => {
+      const id = Date.now();
+      setToast({ id, tone, text });
+      window.setTimeout(() => {
+        setToast((prev) => (prev?.id === id ? null : prev));
+      }, 3800);
+    },
+    []
+  );
+
+  const refreshAllData = useCallback(async () => {
+    setLoadingData(true);
+    try {
+      const [photos, messages, memberList] = await Promise.all([
+        fetchPublicPhotos(),
+        fetchPublicMessages(),
+        fetchPublicMembers(),
+      ]);
+      setCloudPhotos(photos);
+      setCloudMessages(messages);
+      setMembers(memberList);
+      if (isAdmin) {
+        try {
+          const contacts = await fetchMemberContactsForAdmin();
+          setMemberContacts(contacts);
+        } catch {
+          setMemberContacts([]);
+        }
+      }
+    } catch (err) {
+      if (isQuotaError(err)) {
+        showToast(
+          'Daily database quota reached. Showing saved featured memories until reset.',
+          'error'
+        );
+      }
+    } finally {
+      setLoadingData(false);
+    }
+  }, [showToast, isAdmin]);
+
+  useEffect(() => {
+    void refreshAllData();
+  }, [refreshAllData]);
+
+  // Fetch private mobile numbers strictly when admin opens Admin Panel
+  useEffect(() => {
+    if (!isAdmin) {
+      setMemberContacts([]);
+      return;
+    }
+    let active = true;
+    void fetchMemberContactsForAdmin()
+      .then((contacts) => {
+        if (active) setMemberContacts(contacts);
+      })
+      .catch(() => {
+        if (active) setMemberContacts([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isAdmin, adminOpen]);
+
+  useEffect(() => {
+    if (!user || cloudPhotos.length === 0) {
+      setLikedPhotoIds(new Set());
+      return;
+    }
+    let active = true;
+    void fetchUserLikedPhotoIds(
+      cloudPhotos.map((p) => p.id),
+      user.uid
+    ).then((set) => {
+      if (active) setLikedPhotoIds(set);
+    });
+    return () => {
+      active = false;
+    };
+  }, [user, cloudPhotos]);
+
+  const allPhotos = useMemo(
+    () => [...cloudPhotos, ...FEATURED_PHOTOS],
+    [cloudPhotos]
+  );
+
+  const allMessages = useMemo(
+    () => [...cloudMessages, ...FEATURED_MESSAGES],
+    [cloudMessages]
+  );
+
+  const activeLightboxIndex = useMemo(() => {
+    if (!activeLightboxId) return -1;
+    return allPhotos.findIndex((p) => p.id === activeLightboxId);
+  }, [allPhotos, activeLightboxId]);
+
+  const activeLightboxPhoto =
+    activeLightboxIndex >= 0 ? allPhotos[activeLightboxIndex] : null;
+
+  const handleSavePhoto = async (input: CreatePhotoInput) => {
+    if (!user) return;
+    const saved = await createPhotoRecord(user, input);
+    setCloudPhotos((prev) => [saved, ...prev]);
+    showToast(`Saved “${saved.title}” to the gallery database.`);
+  };
+
+  const handleDeletePhoto = async (photo: PhotoRecord) => {
+    if (!user || photo.isFeatured) return;
+    await deletePhotoRecord(photo.id);
+    setCloudPhotos((prev) => prev.filter((p) => p.id !== photo.id));
+    setActiveLightboxId(null);
+    showToast(`Removed “${photo.title}” from the gallery.`, 'info');
+  };
+
+  const handleToggleLike = async (photo: PhotoRecord) => {
+    if (photo.isFeatured) return;
+    if (!user) {
+      showToast('Sign in with Google to heart memories.', 'info');
+      await signInWithGoogle();
+      return;
+    }
+    const wasLiked = likedPhotoIds.has(photo.id);
+    setLikedPhotoIds((prev) => {
+      const next = new Set(prev);
+      if (wasLiked) next.delete(photo.id);
+      else next.add(photo.id);
+      return next;
+    });
+    setCloudPhotos((prev) =>
+      prev.map((p) =>
+        p.id === photo.id
+          ? { ...p, likesCount: Math.max(0, p.likesCount + (wasLiked ? -1 : 1)) }
+          : p
+      )
+    );
+    try {
+      await togglePhotoLikeAtomic(photo.id, user, wasLiked);
+    } catch {
+      setLikedPhotoIds((prev) => {
+        const next = new Set(prev);
+        if (wasLiked) next.add(photo.id);
+        else next.delete(photo.id);
+        return next;
+      });
+      setCloudPhotos((prev) =>
+        prev.map((p) =>
+          p.id === photo.id
+            ? { ...p, likesCount: Math.max(0, p.likesCount + (wasLiked ? 1 : -1)) }
+            : p
+        )
+      );
+      showToast('Could not update reaction right now.', 'error');
+    }
+  };
+
+  const handleDownloadPhoto = async (photo: PhotoRecord) => {
+    const result = await downloadImageAsset(photo.imageSource, photo.fileName);
+    if (result === 'downloaded') {
+      showToast(`Downloading ${photo.fileName}`);
+    } else {
+      showToast(`Opened download link for ${photo.fileName}`, 'info');
+    }
+  };
+
+  const handlePostMessage = async (input: {
+    title: string;
+    body: string;
+    mood: MessageMood;
+    color: NoteColor;
+  }) => {
+    if (!user) return;
+    const saved = await createMessagePost(user, input);
+    setCloudMessages((prev) => [saved, ...prev]);
+    showToast('Pinned your note to the message board.');
+  };
+
+  const handleDeleteMessage = async (message: MessageRecord) => {
+    if (!user || message.isFeatured) return;
+    await deleteMessagePost(message.id);
+    setCloudMessages((prev) => prev.filter((m) => m.id !== message.id));
+    showToast('Removed your note from the board.', 'info');
+  };
+
+  const handleUpdatePhoto = async (
+    photoId: string,
+    updates: {
+      title: string;
+      caption: string;
+      category: PhotoCategory;
+      dateTaken: string;
+      location: string;
+    }
+  ) => {
+    await updatePhotoMetadata(photoId, updates);
+    setCloudPhotos((prev) =>
+      prev.map((p) => (p.id === photoId ? { ...p, ...updates } : p))
+    );
+    showToast('Updated photo details in the database.');
+  };
+
+  const handleUpdateMessage = async (
+    messageId: string,
+    updates: { title: string; body: string; mood: MessageMood; color: NoteColor }
+  ) => {
+    await updateMessagePost(messageId, updates);
+    setCloudMessages((prev) =>
+      prev.map((m) => (m.id === messageId ? { ...m, ...updates } : m))
+    );
+    showToast('Updated message board note.');
+  };
+
+  const handleMemberRegistered = (record: MemberProfileRecord) => {
+    setMembers((prev) => [record, ...prev]);
+    showToast(`Added ${record.displayName} to Our Friend Database.`);
+  };
+
+  const handleUpdateMember = async (
+    memberId: string,
+    updates: {
+      displayName: string;
+      bio: string;
+      avatarColor: NoteColor;
+      maritalStatus: MaritalStatus;
+      childrenCount: number;
+      remarks: string;
+    }
+  ) => {
+    await updateMemberProfile(memberId, updates);
+    setMembers((prev) =>
+      prev.map((m) => (m.memberId === memberId ? { ...m, ...updates } : m))
+    );
+    showToast('Updated friend details in the database.');
+  };
+
+  const handleDeleteMember = async (member: MemberProfileRecord) => {
+    if (!isAdmin) return;
+    await deleteMemberAndContact(member.memberId);
+    setMembers((prev) => prev.filter((m) => m.memberId !== member.memberId));
+    setMemberContacts((prev) => prev.filter((c) => c.memberId !== member.memberId));
+    showToast(`Removed ${member.displayName} from Our Friend Database.`, 'info');
+  };
+
+  return (
+    <div className="relative min-h-screen flex flex-col pb-16 md:pb-0">
+      <AnimatedBackground3D />
+      <Navbar
+        onAddPhoto={() => setUploadOpen(true)}
+        onOpenAdmin={() => setAdminOpen(true)}
+        onOpenRegister={() => setRegisterOpen(true)}
+        photosCount={allPhotos.length}
+        friendsCount={members.length}
+        isAdmin={isAdmin}
+      />
+
+      <main className="flex-1">
+        <HeroSection
+          featuredPhotos={FEATURED_PHOTOS}
+          stats={{
+            photosCount: allPhotos.length,
+            friendsCount: members.length,
+            messagesCount: allMessages.length,
+          }}
+          onAddPhoto={() => setUploadOpen(true)}
+          onOpenRegister={() => setRegisterOpen(true)}
+          onInspectPhoto={(photo) => setActiveLightboxId(photo.id)}
+        />
+
+        <PhotoGallery
+          photos={allPhotos}
+          loading={loadingData}
+          likedPhotoIds={likedPhotoIds}
+          onAddPhoto={() => setUploadOpen(true)}
+          onOpenLightbox={(photo) => setActiveLightboxId(photo.id)}
+          onDownload={(photo) => void handleDownloadPhoto(photo)}
+          onToggleLike={(photo) => void handleToggleLike(photo)}
+        />
+
+        <FriendsDatabaseSection
+          members={members}
+          loading={loadingData}
+          onOpenRegister={() => setRegisterOpen(true)}
+        />
+
+        <MessageBoard
+          messages={allMessages}
+          loading={loadingData}
+          onPostMessage={handlePostMessage}
+          onDeleteMessage={handleDeleteMessage}
+        />
+
+        <HighlightsSection
+          featuredPhotos={FEATURED_PHOTOS}
+          onDownload={(photo) => void handleDownloadPhoto(photo)}
+          onInspect={(photo) => setActiveLightboxId(photo.id)}
+        />
+
+        <MemoryShowcase3D
+          photos={allPhotos}
+          onSelectPhoto={(photo) => setActiveLightboxId(photo.id)}
+        />
+      </main>
+
+      <Footer />
+
+      <RegisterModal
+        open={registerOpen}
+        onClose={() => setRegisterOpen(false)}
+        onRegistered={handleMemberRegistered}
+      />
+
+      <AddPhotoModal
+        open={uploadOpen}
+        onClose={() => setUploadOpen(false)}
+        onSave={handleSavePhoto}
+      />
+
+      <AdminPanel
+        open={adminOpen}
+        onClose={() => setAdminOpen(false)}
+        cloudPhotos={cloudPhotos}
+        cloudMessages={cloudMessages}
+        members={members}
+        memberContacts={memberContacts}
+        onRefresh={refreshAllData}
+        onAddPhoto={() => setUploadOpen(true)}
+        onMemberAdded={handleMemberRegistered}
+        onInspectPhoto={(photo) => setActiveLightboxId(photo.id)}
+        onDownloadPhoto={(photo) => void handleDownloadPhoto(photo)}
+        onUpdatePhoto={handleUpdatePhoto}
+        onDeletePhoto={handleDeletePhoto}
+        onUpdateMessage={handleUpdateMessage}
+        onDeleteMessage={handleDeleteMessage}
+        onUpdateMember={handleUpdateMember}
+        onDeleteMember={handleDeleteMember}
+      />
+
+      <MobileNavBar
+        onOpenAdmin={() => setAdminOpen(true)}
+        onOpenRegister={() => setRegisterOpen(true)}
+      />
+
+      <PhotoLightbox
+        photo={activeLightboxPhoto}
+        hasPrev={activeLightboxIndex > 0}
+        hasNext={
+          activeLightboxIndex >= 0 && activeLightboxIndex < allPhotos.length - 1
+        }
+        isLiked={
+          activeLightboxPhoto ? likedPhotoIds.has(activeLightboxPhoto.id) : false
+        }
+        canDelete={Boolean(
+          activeLightboxPhoto &&
+            !activeLightboxPhoto.isFeatured &&
+            user &&
+            (user.uid === activeLightboxPhoto.authorId || isAdmin)
+        )}
+        onClose={() => setActiveLightboxId(null)}
+        onPrev={() => {
+          if (activeLightboxIndex > 0) {
+            setActiveLightboxId(allPhotos[activeLightboxIndex - 1].id);
+          }
+        }}
+        onNext={() => {
+          if (activeLightboxIndex < allPhotos.length - 1) {
+            setActiveLightboxId(allPhotos[activeLightboxIndex + 1].id);
+          }
+        }}
+        onDownload={(photo) => void handleDownloadPhoto(photo)}
+        onToggleLike={(photo) => void handleToggleLike(photo)}
+        onDelete={(photo) => void handleDeletePhoto(photo)}
+      />
+
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed bottom-20 md:bottom-6 right-4 left-4 sm:left-auto sm:right-5 z-50 sm:max-w-sm zine-card-sm rounded-xl px-4 py-3 flex items-center gap-3 text-sm font-semibold ${
+            toast.tone === 'error'
+              ? 'bg-peach text-ink'
+              : toast.tone === 'info'
+                ? 'bg-skywash text-ink'
+                : 'bg-mint text-ink'
+          }`}
+        >
+          {toast.tone === 'success' ? (
+            <CheckCircle2 className="w-4 h-4 text-teal shrink-0" aria-hidden="true" />
+          ) : (
+            <Info className="w-4 h-4 text-cobalt shrink-0" aria-hidden="true" />
+          )}
+          <span className="flex-1">{toast.text}</span>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            aria-label="Dismiss notification"
+            className="p-0.5 text-ink-muted hover:text-ink cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <AuthProvider>
+        <ScrapbookContent />
+      </AuthProvider>
+    </ErrorBoundary>
+  );
+}

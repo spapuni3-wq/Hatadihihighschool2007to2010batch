@@ -1,0 +1,6 @@
+{
+  "name": "Friends Forever — 90s Crew Scrapbook",
+  "description": "A nostalgic 90s Friends Forever scrapbook with a photo gallery, download options, message board, interactive memory quizzes, and automatic cloud database storage.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

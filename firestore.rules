@@ -1,0 +1,423 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && request.auth.token.email == 'spapuni3@gmail.com';
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidImageSource(val) {
+      return val is string
+        && val.size() >= 8
+        && val.size() <= 550000
+        && (
+          val[0:8] == 'https://'
+          || (val.size() >= 23 && val[0:23] == 'data:image/jpeg;base64,')
+          || (val.size() >= 22 && val[0:22] == 'data:image/png;base64,')
+          || (val.size() >= 23 && val[0:23] == 'data:image/webp;base64,')
+        );
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidString(data.displayName, 1, 80)
+        && isValidString(data.email, 3, 160)
+        && (!('photoURL' in data) || isValidString(data.photoURL, 0, 500))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPhoto(data) {
+      return data.keys().hasAll([
+          'title', 'caption', 'category', 'dateTaken', 'location',
+          'imageSource', 'imageType', 'fileName', 'authorId',
+          'authorName', 'likesCount', 'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'caption', 'category', 'dateTaken', 'location',
+          'imageSource', 'imageType', 'fileName', 'authorId',
+          'authorName', 'likesCount', 'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && isValidString(data.title, 1, 80)
+        && isValidString(data.caption, 0, 320)
+        && data.category in ['Campus Days', 'Road Trips', 'Festivals', 'Reunions', 'Throwbacks']
+        && isValidString(data.dateTaken, 1, 40)
+        && isValidString(data.location, 0, 80)
+        && isValidImageSource(data.imageSource)
+        && data.imageType in ['upload', 'url']
+        && isValidString(data.fileName, 1, 120)
+        && isValidId(data.authorId)
+        && isValidString(data.authorName, 1, 80)
+        && data.likesCount is int
+        && data.likesCount >= 0
+        && data.likesCount <= 1000000
+        && data.isPublic is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPhotoLike(data) {
+      return data.keys().hasAll(['userId', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'createdAt'])
+        && isValidId(data.userId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMessagePost(data) {
+      return data.keys().hasAll([
+          'title', 'body', 'mood', 'color', 'authorId',
+          'authorName', 'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'body', 'mood', 'color', 'authorId',
+          'authorName', 'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && isValidString(data.title, 1, 80)
+        && isValidString(data.body, 1, 600)
+        && data.mood in ['Nostalgic', 'Roast', 'Shoutout', 'Inside Joke', 'Reunion Plan']
+        && data.color in ['butter', 'peach', 'mint', 'skywash', 'lilac']
+        && isValidId(data.authorId)
+        && isValidString(data.authorName, 1, 80)
+        && data.isPublic is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuizQuestion(data) {
+      return data.keys().hasAll([
+          'question', 'options', 'correctIndex', 'explanation',
+          'category', 'authorId', 'authorName', 'isPublic',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'question', 'options', 'correctIndex', 'explanation',
+          'category', 'authorId', 'authorName', 'isPublic',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidString(data.question, 5, 220)
+        && data.options is list
+        && data.options.size() == 4
+        && isValidString(data.options[0], 1, 100)
+        && isValidString(data.options[1], 1, 100)
+        && isValidString(data.options[2], 1, 100)
+        && isValidString(data.options[3], 1, 100)
+        && data.correctIndex is int
+        && data.correctIndex >= 0
+        && data.correctIndex <= 3
+        && isValidString(data.explanation, 1, 240)
+        && data.category in ['Photo Memory', 'Campus Lore', 'Road Trips', 'Inside Jokes']
+        && isValidId(data.authorId)
+        && isValidString(data.authorName, 1, 80)
+        && data.isPublic is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuizScore(data) {
+      return data.keys().hasAll([
+          'playerId', 'playerName', 'score', 'total',
+          'percentage', 'mode', 'isPublic', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'playerId', 'playerName', 'score', 'total',
+          'percentage', 'mode', 'isPublic', 'createdAt'
+        ])
+        && isValidId(data.playerId)
+        && isValidString(data.playerName, 1, 80)
+        && data.score is int
+        && data.total is int
+        && data.total >= 1
+        && data.total <= 100
+        && data.score >= 0
+        && data.score <= data.total
+        && data.percentage is int
+        && data.percentage >= 0
+        && data.percentage <= 100
+        && isValidString(data.mode, 1, 40)
+        && data.isPublic is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll(['text', 'room', 'authorId', 'authorName', 'isPublic', 'createdAt'])
+        && data.keys().hasOnly(['text', 'room', 'authorId', 'authorName', 'authorPhoto', 'isPublic', 'createdAt'])
+        && isValidString(data.text, 1, 500)
+        && data.room in ['General', 'Road Trips', 'Reunion Plans', 'Throwbacks']
+        && isValidId(data.authorId)
+        && isValidString(data.authorName, 1, 80)
+        && (!('authorPhoto' in data) || isValidString(data.authorPhoto, 0, 500))
+        && data.isPublic is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMemberProfile(data) {
+      return data.keys().hasAll([
+          'memberId', 'displayName', 'handle', 'initials',
+          'avatarColor', 'memberCode', 'bio', 'isPublic',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'memberId', 'displayName', 'handle', 'initials',
+          'avatarColor', 'memberCode', 'bio',
+          'maritalStatus', 'childrenCount', 'remarks',
+          'isPublic', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.memberId)
+        && isValidString(data.displayName, 2, 80)
+        && isValidString(data.handle, 2, 50)
+        && isValidString(data.initials, 1, 2)
+        && data.avatarColor in ['butter', 'peach', 'mint', 'skywash', 'lilac']
+        && isValidString(data.memberCode, 4, 12)
+        && isValidString(data.bio, 0, 180)
+        && (!('maritalStatus' in data) || data.maritalStatus in ['Married', 'Unmarried'])
+        && (!('childrenCount' in data) || (data.childrenCount is int && data.childrenCount >= 0 && data.childrenCount <= 20))
+        && (!('remarks' in data) || isValidString(data.remarks, 0, 300))
+        && data.isPublic is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMemberContact(data) {
+      return data.keys().hasAll(['memberId', 'displayName', 'mobileNumber', 'createdAt'])
+        && data.keys().hasOnly(['memberId', 'displayName', 'mobileNumber', 'createdAt'])
+        && isValidId(data.memberId)
+        && isValidString(data.displayName, 2, 80)
+        && isValidString(data.mobileNumber, 7, 15)
+        && data.mobileNumber.matches('^[0-9]{7,15}$')
+        && data.createdAt is timestamp;
+    }
+
+    // Private user profiles (PII isolated to owner only)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Public photo gallery (no PII)
+    match /photos/{photoId} {
+      allow get: if isValidId(photoId) && existing().isPublic == true;
+      allow list: if existing().isPublic == true;
+      allow create: if isVerified()
+        && isValidId(photoId)
+        && isValidPhoto(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().likesCount == 0
+        && incoming().isPublic == true
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(photoId)
+        && isValidPhoto(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Owner or admin edits metadata
+          ((existing().authorId == request.auth.uid || isAdmin())
+            && incoming().likesCount == existing().likesCount
+            && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'caption', 'category', 'dateTaken', 'location', 'updatedAt']))
+          ||
+          // Action: Atomic like toggle synced with /photos/{photoId}/likes/{uid}
+          (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt'])
+            && (
+              (incoming().likesCount == existing().likesCount + 1
+                && !exists(/databases/$(database)/documents/photos/$(photoId)/likes/$(request.auth.uid))
+                && existsAfter(/databases/$(database)/documents/photos/$(photoId)/likes/$(request.auth.uid)))
+              ||
+              (incoming().likesCount == existing().likesCount - 1
+                && exists(/databases/$(database)/documents/photos/$(photoId)/likes/$(request.auth.uid))
+                && !existsAfter(/databases/$(database)/documents/photos/$(photoId)/likes/$(request.auth.uid)))
+            ))
+        );
+      allow delete: if isVerified()
+        && isValidId(photoId)
+        && (existing().authorId == request.auth.uid || isAdmin());
+
+      match /likes/{userId} {
+        allow get: if isSignedIn() && isValidId(photoId) && isValidId(userId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && existing().userId == request.auth.uid;
+        allow create: if isVerified()
+          && isValidId(photoId)
+          && isValidId(userId)
+          && request.auth.uid == userId
+          && isValidPhotoLike(incoming())
+          && incoming().userId == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/photos/$(photoId))
+          && getAfter(/databases/$(database)/documents/photos/$(photoId)).data.likesCount
+             == get(/databases/$(database)/documents/photos/$(photoId)).data.likesCount + 1;
+        allow update: if false;
+        allow delete: if isVerified()
+          && isValidId(photoId)
+          && isValidId(userId)
+          && request.auth.uid == userId
+          && exists(/databases/$(database)/documents/photos/$(photoId))
+          && getAfter(/databases/$(database)/documents/photos/$(photoId)).data.likesCount
+             == get(/databases/$(database)/documents/photos/$(photoId)).data.likesCount - 1;
+      }
+    }
+
+    // Public message board sticky notes (no PII)
+    match /messages/{messageId} {
+      allow get: if isValidId(messageId) && existing().isPublic == true;
+      allow list: if existing().isPublic == true;
+      allow create: if isVerified()
+        && isValidId(messageId)
+        && isValidMessagePost(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().isPublic == true
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(messageId)
+        && isValidMessagePost(incoming())
+        && (existing().authorId == request.auth.uid || isAdmin())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'mood', 'color', 'updatedAt']);
+      allow delete: if isVerified()
+        && isValidId(messageId)
+        && (existing().authorId == request.auth.uid || isAdmin());
+    }
+
+    // Public community quiz questions (no PII)
+    match /quizQuestions/{questionId} {
+      allow get: if isValidId(questionId) && existing().isPublic == true;
+      allow list: if existing().isPublic == true;
+      allow create: if isVerified()
+        && isValidId(questionId)
+        && isValidQuizQuestion(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().isPublic == true
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(questionId)
+        && isValidQuizQuestion(incoming())
+        && (existing().authorId == request.auth.uid || isAdmin())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['question', 'options', 'correctIndex', 'explanation', 'category', 'updatedAt']);
+      allow delete: if isVerified()
+        && isValidId(questionId)
+        && (existing().authorId == request.auth.uid || isAdmin());
+    }
+
+    // Immutable public quiz leaderboard scores (no PII)
+    match /quizScores/{scoreId} {
+      allow get: if isValidId(scoreId) && existing().isPublic == true;
+      allow list: if existing().isPublic == true;
+      allow create: if isVerified()
+        && isValidId(scoreId)
+        && isValidQuizScore(incoming())
+        && incoming().playerId == request.auth.uid
+        && incoming().isPublic == true
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerified()
+        && isValidId(scoreId)
+        && (existing().playerId == request.auth.uid || isAdmin());
+    }
+
+    // Real-time public crew chat messages (no PII)
+    match /chatMessages/{chatId} {
+      allow get: if isValidId(chatId) && existing().isPublic == true;
+      allow list: if existing().isPublic == true;
+      allow create: if isVerified()
+        && isValidId(chatId)
+        && isValidChatMessage(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().isPublic == true
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isVerified()
+        && isValidId(chatId)
+        && (existing().authorId == request.auth.uid || isAdmin());
+    }
+
+    // Public auto-created crew member profiles (NO phone numbers / NO PII)
+    match /members/{memberId} {
+      allow get: if isValidId(memberId) && existing().isPublic == true;
+      allow list: if existing().isPublic == true;
+      allow create: if isValidId(memberId)
+        && isValidMemberProfile(incoming())
+        && incoming().memberId == memberId
+        && incoming().isPublic == true
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/memberContacts/$(memberId));
+      allow update: if isAdmin()
+        && isValidId(memberId)
+        && isValidMemberProfile(incoming())
+        && incoming().memberId == existing().memberId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'bio', 'avatarColor',
+          'maritalStatus', 'childrenCount', 'remarks', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(memberId);
+    }
+
+    // Private registered member mobile numbers (admin-only reads/deletes, atomic registration write)
+    match /memberContacts/{memberId} {
+      allow get: if isAdmin() && isValidId(memberId);
+      allow list: if isAdmin();
+      allow create: if isValidId(memberId)
+        && isValidMemberContact(incoming())
+        && incoming().memberId == memberId
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/members/$(memberId));
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(memberId);
+    }
+  }
+}

@@ -1,0 +1,48 @@
+import { GraduationCap, Phone } from 'lucide-react';
+
+export function Footer() {
+  return (
+    <footer className="border-t border-white/15 bg-[#060b1b]/92 backdrop-blur-md text-slate-200 py-10">
+      <div className="max-w-7xl mx-auto px-5 sm:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+        <div className="flex items-start gap-3">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-300 to-amber-500 text-slate-950 border-2 border-slate-950 flex items-center justify-center shrink-0 shadow-[0_3px_0_#92400e]">
+            <GraduationCap className="w-5 h-5" aria-hidden="true" />
+          </div>
+          <div className="space-y-1">
+            <p className="font-display text-lg font-bold text-white leading-tight">
+              Hatadihi High School · 2010 Batch
+            </p>
+            <p className="text-xs text-slate-300/80">
+              Developed by Soumyaranjan Sahu (7008424759) · Friends Forever Alumni Portal
+            </p>
+          </div>
+        </div>
+
+        <nav
+          aria-label="Footer navigation"
+          className="flex flex-wrap items-center gap-5 text-xs font-semibold text-slate-200"
+        >
+          <a href="#gallery" className="hover:text-amber-300 transition-colors whitespace-nowrap">
+            Gallery
+          </a>
+          <a href="#friends-db" className="hover:text-cyan-300 transition-colors whitespace-nowrap">
+            Our Friend Database
+          </a>
+          <a href="#messages" className="hover:text-amber-300 transition-colors whitespace-nowrap">
+            Message Board
+          </a>
+          <a href="#stage-3d" className="hover:text-cyan-300 transition-colors whitespace-nowrap">
+            3D Stage
+          </a>
+          <a
+            href="tel:7008424759"
+            className="inline-flex items-center gap-1.5 text-amber-300 hover:text-amber-200 transition-colors whitespace-nowrap"
+          >
+            <Phone className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>7008424759</span>
+          </a>
+        </nav>
+      </div>
+    </footer>
+  );
+}
