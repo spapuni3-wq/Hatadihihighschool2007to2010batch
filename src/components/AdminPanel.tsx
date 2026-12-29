@@ -124,8 +124,7 @@ export function AdminPanel({
   onUpdateMember,
   onDeleteMember,
 }: AdminPanelProps) {
-  const { user, isAdmin, signingIn, authError: googleAuthError, signInWithGoogle, signOutUser } =
-    useAuth();
+  const { user, isAdmin, signingIn, signInWithGoogle, signOutUser } = useAuth();
 
   // Server-verified in-memory admin session token (never saved in localStorage/sessionStorage)
   const [sessionToken, setSessionToken] = useState<string | null>(null);
@@ -312,8 +311,6 @@ export function AdminPanel({
     [cloudPhotos]
   );
 
-  const effectiveUnlocked = unlocked || (!apiAvailable && isAdmin);
-
   if (!open) return null;
 
   const handleUnlockSubmit = async (e: FormEvent) => {
@@ -333,6 +330,7 @@ export function AdminPanel({
       const contentType = res.headers.get('content-type') || '';
       if (!contentType.includes('application/json')) {
         setApiAvailable(false);
+        setAuthError('Password server unavailable on static hosting.');
         return;
       }
       const data = (await res.json()) as {
@@ -345,6 +343,7 @@ export function AdminPanel({
         setAuthError(data.error || 'Incorrect password.');
         return;
       }
+      setApiAvailable(true);
       setSessionToken(data.token);
       setAuthMode(data.mode || 'env');
       setUnlocked(true);
@@ -353,7 +352,7 @@ export function AdminPanel({
       setShowPassword(false);
     } catch {
       setApiAvailable(false);
-      setAuthError('Unable to verify right now.');
+      setAuthError('Password server unavailable on static hosting.');
     } finally {
       setAuthSubmitting(false);
     }
@@ -427,8 +426,6 @@ export function AdminPanel({
       } catch {
         // Ignore network hiccup on logout
       }
-    } else if (!apiAvailable && isAdmin) {
-      await signOutUser();
     }
   };
 
@@ -550,8 +547,8 @@ export function AdminPanel({
     }
   };
 
-  // Minimal Lock Screen — strictly zero password hints or instructions
-  if (!effectiveUnlocked) {
+  // Minimal Password-Only Lock Screen — strictly zero hints or sign-in prompts
+  if (!unlocked) {
     return (
       <div
         role="dialog"
@@ -588,35 +585,7 @@ export function AdminPanel({
               <div className="py-8 flex justify-center">
                 <RefreshCw className="w-6 h-6 text-amber-300 animate-spin" aria-hidden="true" />
               </div>
-            ) : !apiAvailable ? (
-              <div className="space-y-4">
-                {user && !isAdmin && (
-                  <p role="alert" className="text-xs font-semibold text-rose-300 text-center">
-                    Access denied for {user.email}.
-                  </p>
-                )}
-                {googleAuthError && (
-                  <p role="alert" className="text-xs font-semibold text-rose-300 text-center">
-                    {googleAuthError}
-                  </p>
-                )}
-                <button
-                  type="button"
-                  onClick={() => void signInWithGoogle()}
-                  disabled={signingIn}
-                  className="w-full btn-3d btn-3d-mustard min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold cursor-pointer disabled:opacity-60"
-                >
-                  <LogIn className="w-4 h-4" aria-hidden="true" />
-                  <span>
-                    {signingIn
-                      ? 'Signing in...'
-                      : user && !isAdmin
-                        ? 'Switch Google Account'
-                        : 'Sign in with Google'}
-                  </span>
-                </button>
-              </div>
-            ) : authMode === 'unconfigured' ? (
+            ) : apiAvailable && authMode === 'unconfigured' ? (
               <form onSubmit={(e) => void handleSetupSubmit(e)} className="space-y-4">
                 <div className="space-y-1.5">
                   <label
@@ -823,11 +792,9 @@ export function AdminPanel({
                 Admin Control Panel
               </h2>
               <p className="text-xs text-paper/75 truncate">
-                {user
-                  ? isAdmin
-                    ? `Full cloud access active (${user.email})`
-                    : `Connected as ${user.displayName || user.email}`
-                  : 'Panel unlocked · Connect Google account for cloud delete/update'}
+                {user && isAdmin
+                  ? `Admin access active (${user.email})`
+                  : 'Hatadihi High School 2010 Batch'}
               </p>
             </div>
           </div>
@@ -863,26 +830,6 @@ export function AdminPanel({
             </button>
           </div>
         </div>
-
-        {/* Cloud auth banner when Google admin account isn't connected */}
-        {(!user || !isAdmin) && (
-          <div className="px-4 sm:px-6 py-3 bg-butter border-b-2 border-ink flex flex-wrap items-center justify-between gap-3 text-xs">
-            <p className="font-medium text-ink">
-              {user
-                ? 'Connect the admin Google account to unlock mobile numbers, edit, and delete across all records.'
-                : 'Connect Google account to enable cloud update, delete, and private phone number access.'}
-            </p>
-            <button
-              type="button"
-              onClick={() => void signInWithGoogle()}
-              disabled={signingIn}
-              className="btn-3d btn-3d-cobalt inline-flex items-center gap-1.5 px-4 py-2 font-bold rounded-xl cursor-pointer whitespace-nowrap"
-            >
-              <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>{signingIn ? 'Connecting...' : 'Connect Google'}</span>
-            </button>
-          </div>
-        )}
 
         {/* Navigation tabs + Search */}
         <div className="px-4 sm:px-6 py-3 bg-paper-alt border-b-2 border-ink flex flex-col lg:flex-row lg:items-center justify-between gap-3">
