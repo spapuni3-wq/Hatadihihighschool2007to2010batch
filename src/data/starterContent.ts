@@ -4,6 +4,8 @@ import type {
   QuizQuestionRecord,
 } from '../types/scrapbook';
 
+const ASSET_BASE = import.meta.env.BASE_URL;
+
 export const FEATURED_PHOTOS: PhotoRecord[] = [
   {
     id: 'featured-hilltop-reunion',
@@ -13,7 +15,7 @@ export const FEATURED_PHOTOS: PhotoRecord[] = [
     category: 'Road Trips',
     dateTaken: '12.27.2026',
     location: 'Green Hill Meadow',
-    imageSource: '/assets/aistudio/IMG-20261227-WA0004_90b1d651.jpg',
+    imageSource: `${ASSET_BASE}assets/aistudio/IMG-20261227-WA0004_90b1d651.jpg`,
     imageType: 'featured',
     fileName: 'blue-sky-hilltop-reunion.jpg',
     authorId: 'featured',
@@ -31,7 +33,7 @@ export const FEATURED_PHOTOS: PhotoRecord[] = [
     category: 'Campus Days',
     dateTaken: '12.28.2026',
     location: 'Campus Grove',
-    imageSource: '/assets/aistudio/IMG-20261228-WA0000_182523bf.jpg',
+    imageSource: `${ASSET_BASE}assets/aistudio/IMG-20261228-WA0000_182523bf.jpg`,
     imageType: 'featured',
     fileName: 'campus-tree-line-crew.jpg',
     authorId: 'featured',
@@ -91,7 +93,7 @@ export const FEATURED_QUIZ_QUESTIONS: QuizQuestionRecord[] = [
     correctIndex: 1,
     explanation: 'Count left to right along the dirt path—exactly 10 friends locked arms together.',
     category: 'Photo Memory',
-    photoRef: '/assets/aistudio/IMG-20261228-WA0000_182523bf.jpg',
+    photoRef: `${ASSET_BASE}assets/aistudio/IMG-20261228-WA0000_182523bf.jpg`,
     photoCaption: 'Campus Tree Line Crew',
     authorId: 'featured',
     authorName: 'Friends Forever Archive',
@@ -113,7 +115,7 @@ export const FEATURED_QUIZ_QUESTIONS: QuizQuestionRecord[] = [
     explanation:
       'The entire crew posed right in front of a sweeping green hillside beneath a vivid blue sky.',
     category: 'Road Trips',
-    photoRef: '/assets/aistudio/IMG-20261227-WA0004_90b1d651.jpg',
+    photoRef: `${ASSET_BASE}assets/aistudio/IMG-20261227-WA0004_90b1d651.jpg`,
     photoCaption: 'Blue Sky Hilltop Reunion',
     authorId: 'featured',
     authorName: 'Friends Forever Archive',
@@ -130,7 +132,7 @@ export const FEATURED_QUIZ_QUESTIONS: QuizQuestionRecord[] = [
     explanation:
       'Right near the center, sunglasses are paired with a sharp purple button-down shirt and black trousers.',
     category: 'Photo Memory',
-    photoRef: '/assets/aistudio/IMG-20261228-WA0000_182523bf.jpg',
+    photoRef: `${ASSET_BASE}assets/aistudio/IMG-20261228-WA0000_182523bf.jpg`,
     photoCaption: 'Campus Tree Line Crew',
     authorId: 'featured',
     authorName: 'Friends Forever Archive',
@@ -146,7 +148,7 @@ export const FEATURED_QUIZ_QUESTIONS: QuizQuestionRecord[] = [
     correctIndex: 0,
     explanation: 'You can spot the classic warm yellow building wall behind the trees on the left side.',
     category: 'Campus Lore',
-    photoRef: '/assets/aistudio/IMG-20261228-WA0000_182523bf.jpg',
+    photoRef: `${ASSET_BASE}assets/aistudio/IMG-20261228-WA0000_182523bf.jpg`,
     photoCaption: 'Campus Tree Line Crew',
     authorId: 'featured',
     authorName: 'Friends Forever Archive',
@@ -168,7 +170,7 @@ export const FEATURED_QUIZ_QUESTIONS: QuizQuestionRecord[] = [
     explanation:
       'The front row relaxed right across the sunny dry grass, giving the shot pure weekend reunion energy.',
     category: 'Road Trips',
-    photoRef: '/assets/aistudio/IMG-20261227-WA0004_90b1d651.jpg',
+    photoRef: `${ASSET_BASE}assets/aistudio/IMG-20261227-WA0004_90b1d651.jpg`,
     photoCaption: 'Blue Sky Hilltop Reunion',
     authorId: 'featured',
     authorName: 'Friends Forever Archive',
@@ -190,7 +192,7 @@ export const FEATURED_QUIZ_QUESTIONS: QuizQuestionRecord[] = [
     explanation:
       'Classic 90s bold horizontal stripes in red, navy blue, and white kick off the lineup on the left!',
     category: 'Photo Memory',
-    photoRef: '/assets/aistudio/IMG-20261228-WA0000_182523bf.jpg',
+    photoRef: `${ASSET_BASE}assets/aistudio/IMG-20261228-WA0000_182523bf.jpg`,
     photoCaption: 'Campus Tree Line Crew',
     authorId: 'featured',
     authorName: 'Friends Forever Archive',
