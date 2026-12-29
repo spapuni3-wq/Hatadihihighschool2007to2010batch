@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Link2, LogIn, Upload, X } from 'lucide-react';
+import { Link2, Upload, X } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import {
   compressImageFile,
@@ -28,10 +28,11 @@ function defaultTodayStamp(): string {
 }
 
 export function AddPhotoModal({ open, onClose, onSave }: AddPhotoModalProps) {
-  const { user, signingIn, signInWithGoogle } = useAuth();
+  const { user } = useAuth();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [mode, setMode] = useState<'upload' | 'url'>('upload');
+  const [uploaderName, setUploaderName] = useState('');
   const [title, setTitle] = useState('');
   const [caption, setCaption] = useState('');
   const [category, setCategory] = useState<PhotoCategory>('Campus Days');
@@ -50,6 +51,7 @@ export function AddPhotoModal({ open, onClose, onSave }: AddPhotoModalProps) {
   if (!open) return null;
 
   const resetForm = () => {
+    setUploaderName('');
     setTitle('');
     setCaption('');
     setCategory('Campus Days');
@@ -100,11 +102,6 @@ export function AddPhotoModal({ open, onClose, onSave }: AddPhotoModalProps) {
     e.preventDefault();
     setError(null);
 
-    if (!user) {
-      await signInWithGoogle();
-      return;
-    }
-
     const cleanTitle = title.trim();
     if (!cleanTitle) {
       setError('Give your memory a title.');
@@ -141,6 +138,7 @@ export function AddPhotoModal({ open, onClose, onSave }: AddPhotoModalProps) {
         imageSource,
         imageType: mode,
         fileName: finalFileName,
+        uploaderName: uploaderName.trim(),
       });
       handleClose();
     } catch (err) {
@@ -177,23 +175,6 @@ export function AddPhotoModal({ open, onClose, onSave }: AddPhotoModalProps) {
         </div>
 
         <form onSubmit={(e) => void handleSubmit(e)} className="p-6 space-y-5">
-          {!user && (
-            <div className="rounded-lg border-2 border-ink bg-butter p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <p className="text-xs font-medium text-ink">
-                Sign in with Google so your uploaded photo saves automatically to our shared database.
-              </p>
-              <button
-                type="button"
-                onClick={() => void signInWithGoogle()}
-                disabled={signingIn}
-                className="zine-btn inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-cobalt text-white text-xs font-bold rounded-lg cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>{signingIn ? 'Signing in...' : 'Sign in'}</span>
-              </button>
-            </div>
-          )}
-
           {/* Mode switch */}
           <div className="flex items-center gap-2 p-1 bg-white border-2 border-ink rounded-lg">
             <button
@@ -290,6 +271,26 @@ export function AddPhotoModal({ open, onClose, onSave }: AddPhotoModalProps) {
           )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {!user && (
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="photo-uploader-name"
+                  className="block text-xs font-semibold text-ink mb-1.5"
+                >
+                  Your Name (optional)
+                </label>
+                <input
+                  id="photo-uploader-name"
+                  type="text"
+                  maxLength={LIMITS.displayNameMax}
+                  value={uploaderName}
+                  onChange={(e) => setUploaderName(e.target.value)}
+                  placeholder="Enter your name"
+                  className="w-full px-3.5 py-2 text-sm bg-white border-2 border-ink rounded-lg"
+                />
+              </div>
+            )}
+
             <div className="sm:col-span-2">
               <label
                 htmlFor="photo-title-input"
@@ -394,20 +395,16 @@ export function AddPhotoModal({ open, onClose, onSave }: AddPhotoModalProps) {
             <button
               type="button"
               onClick={handleClose}
-              className="px-4 py-2.5 text-sm font-semibold text-ink bg-white border-2 border-ink rounded-lg hover:bg-paper-alt cursor-pointer"
+              className="btn-3d btn-3d-white px-4 py-2.5 text-sm font-bold rounded-xl cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
-              disabled={submitting || processing || signingIn}
-              className="zine-btn px-5 py-2.5 text-sm font-bold text-white bg-coral rounded-lg cursor-pointer disabled:opacity-60"
+              disabled={submitting || processing}
+              className="btn-3d btn-3d-coral px-5 py-2.5 text-sm font-bold rounded-xl cursor-pointer disabled:opacity-60"
             >
-              {submitting
-                ? 'Saving...'
-                : user
-                  ? 'Save to Gallery'
-                  : 'Sign in & Save'}
+              {submitting ? 'Saving...' : 'Save to Gallery'}
             </button>
           </div>
         </form>

@@ -148,9 +148,9 @@ export function HeroSection({
               ) : (
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="text-sm font-bold text-white">Photo Uploads &amp; Admin Access</p>
+                    <p className="text-sm font-bold text-white">Message Board &amp; Admin Access</p>
                     <p className="text-xs text-slate-300">
-                      Sign in with Google to add memories, post notes, or manage the batch portal.
+                      Anyone can upload photos anytime — sign in only to post notes, heart photos, or manage records.
                     </p>
                   </div>
                   <button

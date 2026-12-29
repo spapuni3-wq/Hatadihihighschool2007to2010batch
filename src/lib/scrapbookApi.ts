@@ -112,13 +112,18 @@ export interface CreatePhotoInput {
   imageSource: string;
   imageType: 'upload' | 'url';
   fileName: string;
+  uploaderName?: string;
 }
 
 export async function createPhotoRecord(
-  user: User,
+  user: User | null,
   input: CreatePhotoInput
 ): Promise<PhotoRecord> {
   const path = 'photos';
+  const authorId = user ? user.uid : 'guest';
+  const authorName = user
+    ? getDisplayName(user)
+    : (input.uploaderName?.trim() || 'Batch Friend').slice(0, LIMITS.displayNameMax);
   const payload = {
     title: input.title.trim().slice(0, LIMITS.titleMax),
     caption: input.caption.trim().slice(0, LIMITS.captionMax),
@@ -128,8 +133,8 @@ export async function createPhotoRecord(
     imageSource: input.imageSource.slice(0, LIMITS.imageSourceMax),
     imageType: input.imageType,
     fileName: sanitizeFileName(input.fileName),
-    authorId: user.uid,
-    authorName: getDisplayName(user),
+    authorId,
+    authorName,
     likesCount: 0,
     isPublic: true,
     createdAt: serverTimestamp(),

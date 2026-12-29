@@ -169,7 +169,6 @@ function ScrapbookContent() {
     activeLightboxIndex >= 0 ? allPhotos[activeLightboxIndex] : null;
 
   const handleSavePhoto = async (input: CreatePhotoInput) => {
-    if (!user) return;
     const saved = await createPhotoRecord(user, input);
     setCloudPhotos((prev) => [saved, ...prev]);
     showToast(`Saved “${saved.title}” to the gallery database.`);

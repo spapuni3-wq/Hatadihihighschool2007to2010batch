@@ -243,10 +243,12 @@ service cloud.firestore {
     match /photos/{photoId} {
       allow get: if isValidId(photoId) && existing().isPublic == true;
       allow list: if existing().isPublic == true;
-      allow create: if isVerified()
-        && isValidId(photoId)
+      allow create: if isValidId(photoId)
         && isValidPhoto(incoming())
-        && incoming().authorId == request.auth.uid
+        && (
+          (isVerified() && incoming().authorId == request.auth.uid)
+          || (!isSignedIn() && incoming().authorId == 'guest')
+        )
         && incoming().likesCount == 0
         && incoming().isPublic == true
         && incoming().createdAt == request.time
