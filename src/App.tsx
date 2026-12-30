@@ -28,12 +28,23 @@ import {
   fetchPublicMessages,
   fetchPublicPhotos,
   fetchUserLikedPhotoIds,
+  subscribeToPublicMembers,
+  subscribeToPublicMessages,
+  subscribeToPublicPhotos,
   togglePhotoLikeAtomic,
   updateMemberProfile,
   updateMessagePost,
   updatePhotoMetadata,
   type CreatePhotoInput,
 } from './lib/scrapbookApi';
+import {
+  loadCachedMembers,
+  loadCachedMessages,
+  loadCachedPhotos,
+  saveCachedMembers,
+  saveCachedMessages,
+  saveCachedPhotos,
+} from './lib/fastCache';
 import { downloadImageAsset, isQuotaError } from './lib/imageUtils';
 import type {
   MaritalStatus,
@@ -55,13 +66,15 @@ interface ToastNotice {
 function ScrapbookContent() {
   const { user, isAdmin, signInWithGoogle } = useAuth();
 
-  const [cloudPhotos, setCloudPhotos] = useState<PhotoRecord[]>([]);
-  const [cloudMessages, setCloudMessages] = useState<MessageRecord[]>([]);
-  const [members, setMembers] = useState<MemberProfileRecord[]>([]);
+  const [cloudPhotos, setCloudPhotos] = useState<PhotoRecord[]>(() => loadCachedPhotos());
+  const [cloudMessages, setCloudMessages] = useState<MessageRecord[]>(() => loadCachedMessages());
+  const [members, setMembers] = useState<MemberProfileRecord[]>(() => loadCachedMembers());
   const [memberContacts, setMemberContacts] = useState<MemberContactRecord[]>([]);
   const [likedPhotoIds, setLikedPhotoIds] = useState<Set<string>>(new Set());
 
-  const [loadingData, setLoadingData] = useState(true);
+  const [loadingData, setLoadingData] = useState(
+    () => loadCachedPhotos().length === 0
+  );
   const [uploadOpen, setUploadOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [registerOpen, setRegisterOpen] = useState(false);
@@ -80,7 +93,6 @@ function ScrapbookContent() {
   );
 
   const refreshAllData = useCallback(async () => {
-    setLoadingData(true);
     try {
       const [photos, messages, memberList] = await Promise.all([
         fetchPublicPhotos(),
@@ -88,8 +100,11 @@ function ScrapbookContent() {
         fetchPublicMembers(),
       ]);
       setCloudPhotos(photos);
+      saveCachedPhotos(photos);
       setCloudMessages(messages);
+      saveCachedMessages(messages);
       setMembers(memberList);
+      saveCachedMembers(memberList);
       if (isAdmin) {
         try {
           const contacts = await fetchMemberContactsForAdmin();
@@ -110,9 +125,42 @@ function ScrapbookContent() {
     }
   }, [showToast, isAdmin]);
 
+  // Real-time Firestore subscriptions for instant updates across refreshes and devices
   useEffect(() => {
-    void refreshAllData();
-  }, [refreshAllData]);
+    let quotaNotified = false;
+    const handleSubError = (err: unknown) => {
+      if (!quotaNotified && isQuotaError(err)) {
+        quotaNotified = true;
+        showToast(
+          'Daily database quota reached. Showing saved memories until reset.',
+          'error'
+        );
+      }
+      setLoadingData(false);
+    };
+
+    const unsubPhotos = subscribeToPublicPhotos((photos) => {
+      setCloudPhotos(photos);
+      saveCachedPhotos(photos);
+      setLoadingData(false);
+    }, handleSubError);
+
+    const unsubMessages = subscribeToPublicMessages((messages) => {
+      setCloudMessages(messages);
+      saveCachedMessages(messages);
+    }, handleSubError);
+
+    const unsubMembers = subscribeToPublicMembers((memberList) => {
+      setMembers(memberList);
+      saveCachedMembers(memberList);
+    }, handleSubError);
+
+    return () => {
+      unsubPhotos();
+      unsubMessages();
+      unsubMembers();
+    };
+  }, [showToast]);
 
   // Fetch private mobile numbers strictly when admin opens Admin Panel
   useEffect(() => {
@@ -170,14 +218,22 @@ function ScrapbookContent() {
 
   const handleSavePhoto = async (input: CreatePhotoInput) => {
     const saved = await createPhotoRecord(user, input);
-    setCloudPhotos((prev) => [saved, ...prev]);
+    setCloudPhotos((prev) => {
+      const next = [saved, ...prev.filter((p) => p.id !== saved.id)];
+      saveCachedPhotos(next);
+      return next;
+    });
     showToast(`Saved “${saved.title}” to the gallery database.`);
   };
 
   const handleDeletePhoto = async (photo: PhotoRecord) => {
     if (!user || photo.isFeatured) return;
     await deletePhotoRecord(photo.id);
-    setCloudPhotos((prev) => prev.filter((p) => p.id !== photo.id));
+    setCloudPhotos((prev) => {
+      const next = prev.filter((p) => p.id !== photo.id);
+      saveCachedPhotos(next);
+      return next;
+    });
     setActiveLightboxId(null);
     showToast(`Removed “${photo.title}” from the gallery.`, 'info');
   };
@@ -240,14 +296,22 @@ function ScrapbookContent() {
   }) => {
     if (!user) return;
     const saved = await createMessagePost(user, input);
-    setCloudMessages((prev) => [saved, ...prev]);
+    setCloudMessages((prev) => {
+      const next = [saved, ...prev.filter((m) => m.id !== saved.id)];
+      saveCachedMessages(next);
+      return next;
+    });
     showToast('Pinned your note to the message board.');
   };
 
   const handleDeleteMessage = async (message: MessageRecord) => {
     if (!user || message.isFeatured) return;
     await deleteMessagePost(message.id);
-    setCloudMessages((prev) => prev.filter((m) => m.id !== message.id));
+    setCloudMessages((prev) => {
+      const next = prev.filter((m) => m.id !== message.id);
+      saveCachedMessages(next);
+      return next;
+    });
     showToast('Removed your note from the board.', 'info');
   };
 
@@ -262,9 +326,11 @@ function ScrapbookContent() {
     }
   ) => {
     await updatePhotoMetadata(photoId, updates);
-    setCloudPhotos((prev) =>
-      prev.map((p) => (p.id === photoId ? { ...p, ...updates } : p))
-    );
+    setCloudPhotos((prev) => {
+      const next = prev.map((p) => (p.id === photoId ? { ...p, ...updates } : p));
+      saveCachedPhotos(next);
+      return next;
+    });
     showToast('Updated photo details in the database.');
   };
 
@@ -273,14 +339,23 @@ function ScrapbookContent() {
     updates: { title: string; body: string; mood: MessageMood; color: NoteColor }
   ) => {
     await updateMessagePost(messageId, updates);
-    setCloudMessages((prev) =>
-      prev.map((m) => (m.id === messageId ? { ...m, ...updates } : m))
-    );
+    setCloudMessages((prev) => {
+      const next = prev.map((m) => (m.id === messageId ? { ...m, ...updates } : m));
+      saveCachedMessages(next);
+      return next;
+    });
     showToast('Updated message board note.');
   };
 
   const handleMemberRegistered = (record: MemberProfileRecord) => {
-    setMembers((prev) => [record, ...prev]);
+    setMembers((prev) => {
+      if (prev.some((m) => m.memberId === record.memberId)) {
+        return prev;
+      }
+      const next = [record, ...prev];
+      saveCachedMembers(next);
+      return next;
+    });
     showToast(`Added ${record.displayName} to Our Friend Database.`);
   };
 
@@ -296,16 +371,22 @@ function ScrapbookContent() {
     }
   ) => {
     await updateMemberProfile(memberId, updates);
-    setMembers((prev) =>
-      prev.map((m) => (m.memberId === memberId ? { ...m, ...updates } : m))
-    );
+    setMembers((prev) => {
+      const next = prev.map((m) => (m.memberId === memberId ? { ...m, ...updates } : m));
+      saveCachedMembers(next);
+      return next;
+    });
     showToast('Updated friend details in the database.');
   };
 
   const handleDeleteMember = async (member: MemberProfileRecord) => {
     if (!isAdmin) return;
     await deleteMemberAndContact(member.memberId);
-    setMembers((prev) => prev.filter((m) => m.memberId !== member.memberId));
+    setMembers((prev) => {
+      const next = prev.filter((m) => m.memberId !== member.memberId);
+      saveCachedMembers(next);
+      return next;
+    });
     setMemberContacts((prev) => prev.filter((c) => c.memberId !== member.memberId));
     showToast(`Removed ${member.displayName} from Our Friend Database.`, 'info');
   };
@@ -330,7 +411,6 @@ function ScrapbookContent() {
             friendsCount: members.length,
             messagesCount: allMessages.length,
           }}
-          onAddPhoto={() => setUploadOpen(true)}
           onOpenRegister={() => setRegisterOpen(true)}
           onInspectPhoto={(photo) => setActiveLightboxId(photo.id)}
         />
@@ -374,6 +454,7 @@ function ScrapbookContent() {
 
       <RegisterModal
         open={registerOpen}
+        existingMembers={members}
         onClose={() => setRegisterOpen(false)}
         onRegistered={handleMemberRegistered}
       />

@@ -2,8 +2,9 @@ import { GraduationCap, Phone } from 'lucide-react';
 
 export function Footer() {
   return (
-    <footer className="border-t border-white/15 bg-[#060b1b]/92 backdrop-blur-md text-slate-200 py-10">
-      <div className="max-w-7xl mx-auto px-5 sm:px-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+    <footer className="border-t border-white/20 bg-gradient-to-r from-[#1b1042] via-[#112456] to-[#34114c] text-slate-100">
+      <div className="h-1 w-full rainbow-bar" aria-hidden="true" />
+      <div className="max-w-7xl mx-auto px-5 sm:px-8 py-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
         <div className="flex items-start gap-3">
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-300 to-amber-500 text-slate-950 border-2 border-slate-950 flex items-center justify-center shrink-0 shadow-[0_3px_0_#92400e]">
             <GraduationCap className="w-5 h-5" aria-hidden="true" />

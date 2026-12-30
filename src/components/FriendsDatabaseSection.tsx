@@ -21,18 +21,34 @@ export function FriendsDatabaseSection({
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'All' | 'Married' | 'Unmarried'>('All');
 
+  const uniqueMembers = useMemo(() => {
+    const seenIds = new Set<string>();
+    const seenKeys = new Set<string>();
+    const result: MemberProfileRecord[] = [];
+    for (const m of members) {
+      const normalizedName = m.displayName.trim().toLowerCase().replace(/\s+/g, ' ');
+      const dedupeKey = `${normalizedName}|${(m.memberCode || '').trim().toUpperCase()}`;
+      if (m.memberId && seenIds.has(m.memberId)) continue;
+      if (normalizedName && seenKeys.has(dedupeKey)) continue;
+      if (m.memberId) seenIds.add(m.memberId);
+      if (normalizedName) seenKeys.add(dedupeKey);
+      result.push(m);
+    }
+    return result;
+  }, [members]);
+
   const marriedCount = useMemo(
-    () => members.filter((m) => m.maritalStatus === 'Married').length,
-    [members]
+    () => uniqueMembers.filter((m) => m.maritalStatus === 'Married').length,
+    [uniqueMembers]
   );
   const unmarriedCount = useMemo(
-    () => members.filter((m) => m.maritalStatus !== 'Married').length,
-    [members]
+    () => uniqueMembers.filter((m) => m.maritalStatus !== 'Married').length,
+    [uniqueMembers]
   );
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return members.filter((m) => {
+    return uniqueMembers.filter((m) => {
       const status = m.maritalStatus === 'Married' ? 'Married' : 'Unmarried';
       if (statusFilter !== 'All' && status !== statusFilter) return false;
       if (!q) return true;
@@ -42,64 +58,67 @@ export function FriendsDatabaseSection({
         m.memberCode.toLowerCase().includes(q)
       );
     });
-  }, [members, search, statusFilter]);
+  }, [uniqueMembers, search, statusFilter]);
 
   return (
     <section
       id="friends-db"
-      className="py-14 sm:py-18 bg-indigo-950/35 border-b border-white/15"
+      className="py-14 sm:py-18 bg-gradient-to-b from-[#0b3b5a]/40 via-[#1b1f54]/35 to-[#311657]/40 border-b border-white/20"
     >
-      <div className="max-w-7xl mx-auto px-5 sm:px-8 space-y-7">
+      <div className="max-w-7xl mx-auto px-4 sm:px-8 space-y-6 sm:space-y-7">
         {/* Header card */}
-        <div className="zine-card rounded-2xl bg-white/96 p-5 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5 border-2 border-cyan-300/80">
-          <div className="space-y-2">
-            <p className="font-mono text-xs font-bold text-cobalt uppercase tracking-wider flex items-center gap-1.5">
-              <Database className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Our Friend Database · All Registered Friends</span>
-            </p>
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-ink">
-              Our Friend Database
-            </h2>
-            <p className="text-sm sm:text-base text-ink-muted max-w-[60ch]">
-              Every friend who completes the Register form appears here automatically by name. Phone
-              numbers stay private with the admin.
-            </p>
-          </div>
+        <div className="zine-card rounded-2xl overflow-hidden bg-gradient-to-r from-cyan-50 via-white to-blue-50 border-2 border-cyan-300/90">
+          <div className="h-1.5 w-full rainbow-bar" aria-hidden="true" />
+          <div className="p-5 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5">
+            <div className="space-y-2">
+              <p className="font-mono text-xs font-bold text-cobalt uppercase tracking-wider flex items-center gap-1.5">
+                <Database className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Our Friend Database · All Registered Friends</span>
+              </p>
+              <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-ink">
+                Our Friend Database
+              </h2>
+              <p className="text-sm sm:text-base text-ink-muted max-w-[60ch]">
+                Every friend who completes the Register form appears here automatically by name.
+                Phone numbers stay private with the admin.
+              </p>
+            </div>
 
-          <button
-            type="button"
-            onClick={onOpenRegister}
-            className="btn-3d btn-3d-teal self-start md:self-auto min-h-[48px] inline-flex items-center gap-2 px-6 py-3 font-bold text-sm rounded-xl cursor-pointer whitespace-nowrap"
-          >
-            <UserPlus className="w-5 h-5" aria-hidden="true" />
-            <span>Register</span>
-          </button>
+            <button
+              type="button"
+              onClick={onOpenRegister}
+              className="btn-3d btn-3d-teal self-start md:self-auto min-h-[48px] inline-flex items-center gap-2 px-6 py-3 font-bold text-sm rounded-xl cursor-pointer whitespace-nowrap"
+            >
+              <UserPlus className="w-5 h-5" aria-hidden="true" />
+              <span>Register</span>
+            </button>
+          </div>
         </div>
 
         {/* Summary counts + controls */}
-        <div className="grid grid-cols-3 gap-3 sm:gap-4">
-          <div className="zine-card-sm rounded-xl bg-butter px-4 py-3 sm:px-5 sm:py-4">
-            <p className="text-[11px] sm:text-xs font-semibold text-ink-muted">Total Friends</p>
-            <p className="font-display text-2xl sm:text-3xl font-bold text-ink tabular-nums mt-0.5">
-              {members.length}
+        <div className="grid grid-cols-3 gap-2 sm:gap-4">
+          <div className="zine-card-sm rounded-xl bg-gradient-to-br from-amber-200 via-yellow-200 to-amber-300 px-2.5 py-2.5 sm:px-5 sm:py-4 min-w-0">
+            <p className="text-[10px] sm:text-xs font-bold text-amber-950/80 truncate">Total Friends</p>
+            <p className="font-display text-2xl sm:text-3xl font-bold text-slate-950 tabular-nums mt-0.5">
+              {uniqueMembers.length}
             </p>
           </div>
-          <div className="zine-card-sm rounded-xl bg-peach px-4 py-3 sm:px-5 sm:py-4">
-            <p className="text-[11px] sm:text-xs font-semibold text-ink-muted">Married</p>
-            <p className="font-display text-2xl sm:text-3xl font-bold text-ink tabular-nums mt-0.5">
+          <div className="zine-card-sm rounded-xl bg-gradient-to-br from-rose-200 via-pink-200 to-rose-300 px-2.5 py-2.5 sm:px-5 sm:py-4 min-w-0">
+            <p className="text-[10px] sm:text-xs font-bold text-rose-950/80 truncate">Married</p>
+            <p className="font-display text-2xl sm:text-3xl font-bold text-slate-950 tabular-nums mt-0.5">
               {marriedCount}
             </p>
           </div>
-          <div className="zine-card-sm rounded-xl bg-mint px-4 py-3 sm:px-5 sm:py-4">
-            <p className="text-[11px] sm:text-xs font-semibold text-ink-muted">Unmarried</p>
-            <p className="font-display text-2xl sm:text-3xl font-bold text-ink tabular-nums mt-0.5">
+          <div className="zine-card-sm rounded-xl bg-gradient-to-br from-emerald-200 via-teal-200 to-cyan-300 px-2.5 py-2.5 sm:px-5 sm:py-4 min-w-0">
+            <p className="text-[10px] sm:text-xs font-bold text-teal-950/80 truncate">Unmarried</p>
+            <p className="font-display text-2xl sm:text-3xl font-bold text-slate-950 tabular-nums mt-0.5">
               {unmarriedCount}
             </p>
           </div>
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-2">
             {(['All', 'Married', 'Unmarried'] as const).map((status) => {
               const active = statusFilter === status;
               const cls = active
@@ -114,7 +133,7 @@ export function FriendsDatabaseSection({
                   key={status}
                   type="button"
                   onClick={() => setStatusFilter(status)}
-                  className={`btn-3d ${cls} min-h-[40px] px-4 py-1.5 rounded-xl text-xs font-bold cursor-pointer`}
+                  className={`btn-3d ${cls} min-h-[42px] sm:min-h-[40px] px-2.5 sm:px-4 py-1.5 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap`}
                 >
                   <span>{status}</span>
                 </button>
@@ -133,13 +152,13 @@ export function FriendsDatabaseSection({
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search friend name..."
               aria-label="Search Our Friend Database"
-              className="w-full min-h-[42px] pl-9 pr-3 py-2 text-sm bg-white border-2 border-ink rounded-xl placeholder:text-ink-muted/70"
+              className="w-full min-h-[44px] sm:min-h-[42px] pl-9 pr-3 py-2 text-base sm:text-sm bg-white border-2 border-ink rounded-xl placeholder:text-ink-muted/70"
             />
           </div>
         </div>
 
         {/* Friend list */}
-        {loading && members.length === 0 ? (
+        {loading && uniqueMembers.length === 0 ? (
           <div className="zine-card rounded-2xl bg-white p-8 space-y-3">
             {[0, 1, 2].map((i) => (
               <div key={i} className="h-12 rounded-xl bg-paper-alt animate-pulse" />
@@ -151,17 +170,17 @@ export function FriendsDatabaseSection({
               <Database className="w-6 h-6 text-ink" aria-hidden="true" />
             </div>
             <h3 className="font-display text-xl font-bold text-ink">
-              {members.length === 0 ? 'No friends registered yet' : 'No matching friend found'}
+              {uniqueMembers.length === 0 ? 'No friends registered yet' : 'No matching friend found'}
             </h3>
             <p className="text-sm text-ink-muted max-w-md mx-auto">
-              {members.length === 0
+              {uniqueMembers.length === 0
                 ? 'Tap Register to add your name, mobile number, marital status, and remarks to Our Friend Database.'
                 : 'Try clearing the search or filter.'}
             </p>
             <button
               type="button"
               onClick={
-                members.length === 0
+                uniqueMembers.length === 0
                   ? onOpenRegister
                   : () => {
                       setSearch('');
@@ -170,7 +189,7 @@ export function FriendsDatabaseSection({
               }
               className="btn-3d btn-3d-mustard inline-flex items-center gap-2 px-5 py-2.5 font-bold text-sm rounded-xl cursor-pointer"
             >
-              <span>{members.length === 0 ? 'Register First Friend' : 'Show All Friends'}</span>
+              <span>{uniqueMembers.length === 0 ? 'Register First Friend' : 'Show All Friends'}</span>
             </button>
           </div>
         ) : (
@@ -178,7 +197,7 @@ export function FriendsDatabaseSection({
             {/* Desktop table */}
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-sm text-left">
-                <thead className="bg-paper-alt border-b-2 border-ink font-mono text-xs text-ink-muted">
+                <thead className="bg-gradient-to-r from-indigo-600 via-blue-600 to-cyan-600 border-b-2 border-ink font-mono text-xs text-white">
                   <tr>
                     <th className="px-5 py-3.5">#</th>
                     <th className="px-5 py-3.5">Friend Name</th>
@@ -193,7 +212,10 @@ export function FriendsDatabaseSection({
                     const palette = getPalette(friend.avatarColor);
                     const isMarried = friend.maritalStatus === 'Married';
                     return (
-                      <tr key={friend.id} className="hover:bg-paper/70 transition-colors">
+                      <tr
+                        key={friend.id}
+                        className={`${idx % 2 === 1 ? 'bg-skywash/25' : 'bg-white'} hover:bg-butter/40 transition-colors`}
+                      >
                         <td className="px-5 py-3.5 font-mono text-xs text-ink-muted tabular-nums">
                           {idx + 1}
                         </td>
@@ -262,10 +284,13 @@ export function FriendsDatabaseSection({
                       </div>
                     </div>
                     {friend.remarks && (
-                      <p className="text-xs text-ink-muted leading-relaxed pl-13">
+                      <p className="text-xs text-ink-muted leading-relaxed pl-[52px] break-words">
                         {friend.remarks}
                       </p>
                     )}
+                    <p className="font-mono text-[11px] text-ink-muted/80 pl-[52px] tabular-nums">
+                      Added {formatTimestamp(friend.createdAtMs)}
+                    </p>
                   </div>
                 );
               })}

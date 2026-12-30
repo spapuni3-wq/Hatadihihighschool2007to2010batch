@@ -18,9 +18,10 @@ export function MobileNavBar({
   return (
     <nav
       aria-label="Mobile quick navigation"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#080f24]/92 backdrop-blur-md border-t border-white/15 shadow-[0_-8px_24px_rgba(2,6,23,0.5)]"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-gradient-to-r from-[#1a1040] via-[#132559] to-[#2e104d] border-t border-white/20 shadow-[0_-8px_24px_rgba(12,8,34,0.5)]"
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
     >
+      <div className="h-[3px] w-full rainbow-bar" aria-hidden="true" />
       <div className="grid grid-cols-5 h-16 items-center">
         <a
           href="#friends-db"

@@ -48,6 +48,49 @@ function getDisplayName(user: User): string {
     .slice(0, LIMITS.displayNameMax);
 }
 
+function mapPhotoDoc(id: string, data: Record<string, unknown>): PhotoRecord {
+  return {
+    id,
+    title: String(data.title || ''),
+    caption: String(data.caption || ''),
+    category: (data.category as PhotoCategory) || 'Throwbacks',
+    dateTaken: String(data.dateTaken || ''),
+    location: String(data.location || ''),
+    imageSource: String(data.imageSource || ''),
+    imageType: data.imageType === 'upload' ? 'upload' : 'url',
+    fileName: String(data.fileName || 'memory.jpg'),
+    authorId: String(data.authorId || ''),
+    authorName: String(data.authorName || 'Friend'),
+    likesCount: typeof data.likesCount === 'number' ? data.likesCount : 0,
+    isPublic: Boolean(data.isPublic),
+    createdAtMs: toMillis(data.createdAt),
+  };
+}
+
+export function subscribeToPublicPhotos(
+  onUpdate: (photos: PhotoRecord[]) => void,
+  onError?: (error: unknown) => void
+): () => void {
+  const path = 'photos';
+  const q = query(
+    collection(db, path),
+    where('isPublic', '==', true),
+    limit(40)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list = snap.docs
+        .map((d) => mapPhotoDoc(d.id, d.data() as Record<string, unknown>))
+        .sort((a, b) => b.createdAtMs - a.createdAtMs);
+      onUpdate(list);
+    },
+    (error) => {
+      onError?.(error);
+    }
+  );
+}
+
 export async function fetchPublicPhotos(): Promise<PhotoRecord[]> {
   const path = 'photos';
   try {
@@ -58,25 +101,7 @@ export async function fetchPublicPhotos(): Promise<PhotoRecord[]> {
     );
     const snap = await getDocs(q);
     return snap.docs
-      .map((d) => {
-        const data = d.data();
-        return {
-          id: d.id,
-          title: String(data.title || ''),
-          caption: String(data.caption || ''),
-          category: (data.category as PhotoCategory) || 'Throwbacks',
-          dateTaken: String(data.dateTaken || ''),
-          location: String(data.location || ''),
-          imageSource: String(data.imageSource || ''),
-          imageType: data.imageType === 'upload' ? 'upload' : 'url',
-          fileName: String(data.fileName || 'memory.jpg'),
-          authorId: String(data.authorId || ''),
-          authorName: String(data.authorName || 'Friend'),
-          likesCount: typeof data.likesCount === 'number' ? data.likesCount : 0,
-          isPublic: Boolean(data.isPublic),
-          createdAtMs: toMillis(data.createdAt),
-        } satisfies PhotoRecord;
-      })
+      .map((d) => mapPhotoDoc(d.id, d.data() as Record<string, unknown>))
       .sort((a, b) => b.createdAtMs - a.createdAtMs);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
@@ -226,6 +251,44 @@ export async function togglePhotoLikeAtomic(
   }
 }
 
+function mapMessageDoc(id: string, data: Record<string, unknown>): MessageRecord {
+  return {
+    id,
+    title: String(data.title || ''),
+    body: String(data.body || ''),
+    mood: (data.mood as MessageMood) || 'Nostalgic',
+    color: (data.color as NoteColor) || 'butter',
+    authorId: String(data.authorId || ''),
+    authorName: String(data.authorName || 'Friend'),
+    isPublic: Boolean(data.isPublic),
+    createdAtMs: toMillis(data.createdAt),
+  };
+}
+
+export function subscribeToPublicMessages(
+  onUpdate: (messages: MessageRecord[]) => void,
+  onError?: (error: unknown) => void
+): () => void {
+  const path = 'messages';
+  const q = query(
+    collection(db, path),
+    where('isPublic', '==', true),
+    limit(50)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list = snap.docs
+        .map((d) => mapMessageDoc(d.id, d.data() as Record<string, unknown>))
+        .sort((a, b) => b.createdAtMs - a.createdAtMs);
+      onUpdate(list);
+    },
+    (error) => {
+      onError?.(error);
+    }
+  );
+}
+
 export async function fetchPublicMessages(): Promise<MessageRecord[]> {
   const path = 'messages';
   try {
@@ -236,20 +299,7 @@ export async function fetchPublicMessages(): Promise<MessageRecord[]> {
     );
     const snap = await getDocs(q);
     return snap.docs
-      .map((d) => {
-        const data = d.data();
-        return {
-          id: d.id,
-          title: String(data.title || ''),
-          body: String(data.body || ''),
-          mood: (data.mood as MessageMood) || 'Nostalgic',
-          color: (data.color as NoteColor) || 'butter',
-          authorId: String(data.authorId || ''),
-          authorName: String(data.authorName || 'Friend'),
-          isPublic: Boolean(data.isPublic),
-          createdAtMs: toMillis(data.createdAt),
-        } satisfies MessageRecord;
-      })
+      .map((d) => mapMessageDoc(d.id, d.data() as Record<string, unknown>))
       .sort((a, b) => b.createdAtMs - a.createdAtMs);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
@@ -638,6 +688,63 @@ function makeMemberId(): string {
   return `mem_${Date.now()}_${rand}`;
 }
 
+function mapMemberDoc(id: string, data: Record<string, unknown>): MemberProfileRecord {
+  const maritalStatus: MaritalStatus =
+    data.maritalStatus === 'Married' ? 'Married' : 'Unmarried';
+  const rawChildren =
+    typeof data.childrenCount === 'number' ? data.childrenCount : 0;
+  return {
+    id,
+    memberId: String(data.memberId || id),
+    displayName: String(data.displayName || 'Crew Member'),
+    handle: String(data.handle || 'friend'),
+    initials: String(data.initials || 'FF'),
+    avatarColor: (data.avatarColor as NoteColor) || 'mint',
+    memberCode: String(data.memberCode || 'FF-0000'),
+    bio: String(data.bio || ''),
+    maritalStatus,
+    childrenCount: maritalStatus === 'Married' ? Math.max(0, Math.min(20, rawChildren)) : 0,
+    remarks: typeof data.remarks === 'string' ? data.remarks : '',
+    isPublic: Boolean(data.isPublic),
+    createdAtMs: toMillis(data.createdAt),
+  };
+}
+
+function dedupeAndSortMembers(list: MemberProfileRecord[]): MemberProfileRecord[] {
+  const seen = new Set<string>();
+  return list
+    .filter((m) => {
+      if (seen.has(m.memberId)) return false;
+      seen.add(m.memberId);
+      return true;
+    })
+    .sort((a, b) => b.createdAtMs - a.createdAtMs);
+}
+
+export function subscribeToPublicMembers(
+  onUpdate: (members: MemberProfileRecord[]) => void,
+  onError?: (error: unknown) => void
+): () => void {
+  const path = 'members';
+  const q = query(
+    collection(db, path),
+    where('isPublic', '==', true),
+    limit(150)
+  );
+  return onSnapshot(
+    q,
+    (snap) => {
+      const list = dedupeAndSortMembers(
+        snap.docs.map((d) => mapMemberDoc(d.id, d.data() as Record<string, unknown>))
+      );
+      onUpdate(list);
+    },
+    (error) => {
+      onError?.(error);
+    }
+  );
+}
+
 export async function fetchPublicMembers(): Promise<MemberProfileRecord[]> {
   const path = 'members';
   try {
@@ -647,30 +754,9 @@ export async function fetchPublicMembers(): Promise<MemberProfileRecord[]> {
       limit(150)
     );
     const snap = await getDocs(q);
-    return snap.docs
-      .map((d) => {
-        const data = d.data();
-        const maritalStatus: MaritalStatus =
-          data.maritalStatus === 'Married' ? 'Married' : 'Unmarried';
-        const rawChildren =
-          typeof data.childrenCount === 'number' ? data.childrenCount : 0;
-        return {
-          id: d.id,
-          memberId: String(data.memberId || d.id),
-          displayName: String(data.displayName || 'Crew Member'),
-          handle: String(data.handle || 'friend'),
-          initials: String(data.initials || 'FF'),
-          avatarColor: (data.avatarColor as NoteColor) || 'mint',
-          memberCode: String(data.memberCode || 'FF-0000'),
-          bio: String(data.bio || ''),
-          maritalStatus,
-          childrenCount: maritalStatus === 'Married' ? Math.max(0, Math.min(20, rawChildren)) : 0,
-          remarks: typeof data.remarks === 'string' ? data.remarks : '',
-          isPublic: Boolean(data.isPublic),
-          createdAtMs: toMillis(data.createdAt),
-        } satisfies MemberProfileRecord;
-      })
-      .sort((a, b) => b.createdAtMs - a.createdAtMs);
+    return dedupeAndSortMembers(
+      snap.docs.map((d) => mapMemberDoc(d.id, d.data() as Record<string, unknown>))
+    );
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }

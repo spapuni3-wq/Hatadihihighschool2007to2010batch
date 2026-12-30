@@ -444,6 +444,7 @@ export function MemoryShowcase3D({ photos, onSelectPhoto }: MemoryShowcase3DProp
   const [cameraPreset, setCameraPreset] = useState<CameraPreset>('hero');
   const [controlsOpen, setControlsOpen] = useState(true);
   const [hoveredTitle, setHoveredTitle] = useState<string | null>(null);
+  const [webglUnavailable, setWebglUnavailable] = useState(false);
 
   const spinRef = useRef(autoSpin);
   const lightingRef = useRef<LightingPreset>(lighting);
@@ -510,10 +511,16 @@ export function MemoryShowcase3D({ photos, onSelectPhoto }: MemoryShowcase3DProp
     const camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 80);
     camera.position.set(...CAMERA_PRESETS.hero.pos);
 
-    const renderer = new THREE.WebGLRenderer({
-      antialias: !isSoftwareGl,
-      powerPreference: 'high-performance',
-    });
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: !isSoftwareGl,
+        powerPreference: 'high-performance',
+      });
+    } catch {
+      setWebglUnavailable(true);
+      return;
+    }
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
@@ -970,18 +977,33 @@ export function MemoryShowcase3D({ photos, onSelectPhoto }: MemoryShowcase3DProp
       renderer.compile(scene, camera);
     }
 
-    // Animation loop paced properly for software WebGL
+    // Animation loop paced properly for software WebGL and paused off-screen
     let frameId = 0;
     let disposed = false;
+    let isVisible = true;
+    let loopRunning = false;
     const clock = new THREE.Clock();
+
+    function scheduleNext(cb: () => void) {
+      if (disposed || !isVisible || document.hidden) {
+        loopRunning = false;
+        return;
+      }
+      if (isSoftwareGl) {
+        afterDraw(cb);
+      } else {
+        frameId = requestAnimationFrame(cb);
+      }
+    }
 
     function afterDraw(cb: () => void) {
       const gl = renderer.getContext() as WebGL2RenderingContext;
       const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       gl.flush();
       const poll = () => {
-        if (disposed) {
+        if (disposed || !isVisible || document.hidden) {
           if (sync) gl.deleteSync(sync);
+          loopRunning = false;
           return;
         }
         const state = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
@@ -989,14 +1011,22 @@ export function MemoryShowcase3D({ photos, onSelectPhoto }: MemoryShowcase3DProp
           frameId = window.setTimeout(poll, 5);
         } else {
           if (sync) gl.deleteSync(sync);
-          frameId = window.setTimeout(cb, 80);
+          if (isVisible && !document.hidden) {
+            frameId = window.setTimeout(cb, 80);
+          } else {
+            loopRunning = false;
+          }
         }
       };
       frameId = window.setTimeout(poll, 5);
     }
 
     function tick() {
-      if (disposed) return;
+      if (disposed || !isVisible || document.hidden) {
+        loopRunning = false;
+        return;
+      }
+      loopRunning = true;
       const delta = Math.min(clock.getDelta(), 0.05);
       const elapsed = clock.elapsedTime;
 
@@ -1046,19 +1076,53 @@ export function MemoryShowcase3D({ photos, onSelectPhoto }: MemoryShowcase3DProp
       controls.update();
       renderer.render(scene, camera);
 
-      if (isSoftwareGl) {
-        afterDraw(tick);
-      } else {
-        frameId = requestAnimationFrame(tick);
-      }
+      scheduleNext(tick);
     }
 
-    tick();
+    const startIfReady = () => {
+      if (!disposed && isVisible && !document.hidden && !loopRunning) {
+        clock.getDelta();
+        tick();
+      }
+    };
+
+    const intersectionObserver = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        isVisible = Boolean(entry && entry.isIntersecting);
+        if (isVisible) {
+          startIfReady();
+        } else {
+          cancelAnimationFrame(frameId);
+          clearTimeout(frameId);
+          loopRunning = false;
+        }
+      },
+      { threshold: 0.01, rootMargin: '200px 0px' }
+    );
+    intersectionObserver.observe(container);
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        cancelAnimationFrame(frameId);
+        clearTimeout(frameId);
+        loopRunning = false;
+      } else {
+        startIfReady();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    // Render one crisp initial frame immediately
+    renderer.render(scene, camera);
+    startIfReady();
 
     return () => {
       disposed = true;
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
+      intersectionObserver.disconnect();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       resizeObserver.disconnect();
       controls.dispose();
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
@@ -1081,18 +1145,18 @@ export function MemoryShowcase3D({ photos, onSelectPhoto }: MemoryShowcase3DProp
   return (
     <section
       id="stage-3d"
-      className="py-12 sm:py-16 border-b border-white/15 bg-slate-950/35"
+      className="py-12 sm:py-16 border-b border-white/20 bg-gradient-to-b from-[#3d1559]/40 via-[#152052]/40 to-[#1a1040]/45"
     >
       <div className="max-w-7xl mx-auto px-5 sm:px-8">
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
           <div className="space-y-1.5">
-            <p className="font-mono text-xs font-semibold text-cyan-300 uppercase tracking-wider">
+            <p className="font-mono text-xs font-semibold text-amber-300 uppercase tracking-wider">
               Interactive 3D Memory Diorama
             </p>
             <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
               Spin Our 3D Camera Stage
             </h2>
-            <p className="text-sm text-slate-200/85 max-w-[60ch]">
+            <p className="text-sm text-slate-100/90 max-w-[60ch]">
               Drag to orbit, scroll to zoom, and click any floating 3D Polaroid frame to inspect
               and download that memory in full resolution.
             </p>
@@ -1105,11 +1169,23 @@ export function MemoryShowcase3D({ photos, onSelectPhoto }: MemoryShowcase3DProp
         </div>
 
         {/* Clean 3D viewport container with unified collapsible bottom control dock */}
-        <div className="relative rounded-2xl overflow-hidden bg-[#f4eee1] border-2 border-amber-300/65 shadow-[0_22px_50px_rgba(2,6,23,0.55)]">
-          <div
-            ref={mountRef}
-            className="w-full h-[380px] sm:h-[520px] lg:h-[590px] touch-none"
-          />
+        <div className="relative rounded-2xl overflow-hidden bg-[#f4eee1] border-2 border-amber-300/90 shadow-[0_22px_50px_rgba(12,8,34,0.55)]">
+          {webglUnavailable ? (
+            <div className="w-full h-[260px] sm:h-[320px] flex flex-col items-center justify-center gap-2 p-6 text-center bg-gradient-to-br from-butter via-paper to-mint">
+              <Camera className="w-10 h-10 text-ink" aria-hidden="true" />
+              <p className="font-display text-lg font-bold text-ink">
+                3D Camera Stage unavailable on this browser
+              </p>
+              <p className="text-xs text-ink-muted max-w-sm">
+                Enable hardware acceleration or view all batch memories in the Photo Gallery above.
+              </p>
+            </div>
+          ) : (
+            <div
+              ref={mountRef}
+              className="w-full h-[380px] sm:h-[520px] lg:h-[590px] touch-none"
+            />
+          )}
 
           {/* Top-left minimal label */}
           <div className="pointer-events-none absolute top-4 left-4 bg-white/95 border-2 border-ink rounded-lg px-3 py-1.5 text-xs font-mono font-semibold text-ink">

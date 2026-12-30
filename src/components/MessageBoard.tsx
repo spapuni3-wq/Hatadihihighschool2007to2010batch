@@ -71,9 +71,9 @@ export function MessageBoard({
   return (
     <section
       id="messages"
-      className="py-16 sm:py-20 bg-slate-950/35 border-b border-white/15"
+      className="py-16 sm:py-20 bg-gradient-to-b from-[#43145c]/35 via-[#1f1e5a]/35 to-[#0d3b52]/35 border-b border-white/20"
     >
-      <div className="max-w-7xl mx-auto px-5 sm:px-8">
+      <div className="max-w-7xl mx-auto px-4 sm:px-8">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
           {/* Left column: Sticky note composer */}
           <div className="lg:col-span-4 space-y-5 lg:sticky lg:top-28">
@@ -84,7 +84,7 @@ export function MessageBoard({
               <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-white">
                 Message Board
               </h2>
-              <p className="text-sm text-slate-200/85 leading-relaxed">
+              <p className="text-sm text-slate-100/90 leading-relaxed">
                 Drop a shoutout, memory, or reunion plan. Every note saves automatically to the
                 shared batch database.
               </p>
@@ -92,8 +92,10 @@ export function MessageBoard({
 
             <form
               onSubmit={(e) => void handleSubmit(e)}
-              className="zine-card rounded-xl bg-white p-5 space-y-4"
+              className="zine-card rounded-2xl overflow-hidden bg-gradient-to-br from-amber-50 via-white to-violet-50"
             >
+              <div className="h-1.5 w-full rainbow-bar" aria-hidden="true" />
+              <div className="p-5 space-y-4">
               <div>
                 <label
                   htmlFor="note-title"
@@ -108,7 +110,7 @@ export function MessageBoard({
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="Best road trip ever"
-                  className="w-full px-3 py-2 text-sm bg-paper border-2 border-ink rounded-lg placeholder:text-ink-muted/70"
+                  className="w-full px-3 py-2.5 sm:py-2 text-base sm:text-sm bg-paper border-2 border-ink rounded-lg placeholder:text-ink-muted/70"
                 />
               </div>
 
@@ -126,7 +128,7 @@ export function MessageBoard({
                   value={body}
                   onChange={(e) => setBody(e.target.value)}
                   placeholder="Write a memory, roast, or message for the crew..."
-                  className="w-full px-3 py-2 text-sm bg-paper border-2 border-ink rounded-lg resize-y placeholder:text-ink-muted/70"
+                  className="w-full px-3 py-2.5 sm:py-2 text-base sm:text-sm bg-paper border-2 border-ink rounded-lg resize-y placeholder:text-ink-muted/70"
                 />
                 <p className="text-[11px] font-mono text-ink-muted text-right mt-1 tabular-nums">
                   {body.length}/{LIMITS.messageBodyMax}
@@ -145,7 +147,7 @@ export function MessageBoard({
                     id="note-mood"
                     value={mood}
                     onChange={(e) => setMood(e.target.value as MessageMood)}
-                    className="w-full px-3 py-2 text-sm bg-paper border-2 border-ink rounded-lg cursor-pointer"
+                    className="w-full px-3 py-2.5 sm:py-2 text-base sm:text-sm bg-paper border-2 border-ink rounded-lg cursor-pointer"
                   >
                     {MESSAGE_MOODS.map((m) => (
                       <option key={m} value={m}>
@@ -201,6 +203,7 @@ export function MessageBoard({
                   <span>{signingIn ? 'Signing in...' : 'Sign in to Post a Note'}</span>
                 </button>
               )}
+              </div>
             </form>
           </div>
 
@@ -211,22 +214,30 @@ export function MessageBoard({
               aria-label="Filter messages by mood"
               className="flex flex-wrap items-center gap-2"
             >
-              {(['All', ...MESSAGE_MOODS] as const).map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  role="tab"
-                  aria-selected={moodFilter === m}
-                  onClick={() => setMoodFilter(m)}
-                  className={`px-3 py-1.5 text-xs font-semibold rounded-lg border-2 border-ink cursor-pointer whitespace-nowrap transition-colors ${
-                    moodFilter === m
-                      ? 'bg-ink text-white'
-                      : 'bg-white text-ink hover:bg-butter'
-                  }`}
-                >
-                  {m}
-                </button>
-              ))}
+              {(['All', ...MESSAGE_MOODS] as const).map((m, i) => {
+                const activeClasses = [
+                  'btn-3d-mustard',
+                  'btn-3d-coral',
+                  'btn-3d-teal',
+                  'btn-3d-cobalt',
+                  'btn-3d-plum',
+                ];
+                const active = moodFilter === m;
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setMoodFilter(m)}
+                    className={`btn-3d ${
+                      active ? activeClasses[i % activeClasses.length] : 'btn-3d-white'
+                    } min-h-[40px] px-3.5 py-1.5 text-xs font-bold rounded-xl cursor-pointer whitespace-nowrap`}
+                  >
+                    <span>{m}</span>
+                  </button>
+                );
+              })}
             </div>
 
             {loading && messages.length === 0 ? (

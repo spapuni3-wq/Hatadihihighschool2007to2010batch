@@ -153,28 +153,32 @@ export function AddPhotoModal({ open, onClose, onSave }: AddPhotoModalProps) {
       role="dialog"
       aria-modal="true"
       aria-label="Add photo to gallery"
-      className="fixed inset-0 z-50 bg-ink/80 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-ink/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
       onClick={handleClose}
     >
       <div
         className="zine-card relative w-full max-w-xl max-h-[92vh] bg-paper rounded-xl overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="sticky top-0 z-10 px-6 py-4 bg-mustard border-b-2 border-ink flex items-center justify-between gap-4">
-          <h2 className="font-display text-xl font-bold text-ink">
+        <div className="sticky top-0 z-10 px-4 sm:px-6 py-3.5 sm:py-4 bg-mustard border-b-2 border-ink flex items-center justify-between gap-4">
+          <h2 className="font-display text-lg sm:text-xl font-bold text-ink">
             Add a Photo Memory
           </h2>
           <button
             type="button"
             onClick={handleClose}
             aria-label="Close upload dialog"
-            className="w-8 h-8 rounded-lg border-2 border-ink bg-white text-ink flex items-center justify-center hover:bg-peach cursor-pointer"
+            className="w-9 h-9 sm:w-8 sm:h-8 rounded-lg border-2 border-ink bg-white text-ink flex items-center justify-center hover:bg-peach cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={(e) => void handleSubmit(e)} className="p-6 space-y-5">
+        <form
+          onSubmit={(e) => void handleSubmit(e)}
+          className="p-4 sm:p-6 space-y-5"
+          style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))' }}
+        >
           {/* Mode switch */}
           <div className="flex items-center gap-2 p-1 bg-white border-2 border-ink rounded-lg">
             <button
@@ -257,7 +261,7 @@ export function AddPhotoModal({ open, onClose, onSave }: AddPhotoModalProps) {
                 value={externalUrl}
                 onChange={(e) => setExternalUrl(e.target.value)}
                 placeholder="https://example.com/our-trip.jpg"
-                className="w-full px-3.5 py-2.5 text-sm bg-white border-2 border-ink rounded-lg"
+                className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-white border-2 border-ink rounded-lg"
               />
               {isValidHttpsUrl(externalUrl) && (
                 <img
@@ -286,7 +290,7 @@ export function AddPhotoModal({ open, onClose, onSave }: AddPhotoModalProps) {
                   value={uploaderName}
                   onChange={(e) => setUploaderName(e.target.value)}
                   placeholder="Enter your name"
-                  className="w-full px-3.5 py-2 text-sm bg-white border-2 border-ink rounded-lg"
+                  className="w-full px-3.5 py-2.5 sm:py-2 text-base sm:text-sm bg-white border-2 border-ink rounded-lg"
                 />
               </div>
             )}
@@ -305,7 +309,7 @@ export function AddPhotoModal({ open, onClose, onSave }: AddPhotoModalProps) {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Sunset at the Hilltop"
-                className="w-full px-3.5 py-2 text-sm bg-white border-2 border-ink rounded-lg"
+                className="w-full px-3.5 py-2.5 sm:py-2 text-base sm:text-sm bg-white border-2 border-ink rounded-lg"
               />
             </div>
 
@@ -320,7 +324,7 @@ export function AddPhotoModal({ open, onClose, onSave }: AddPhotoModalProps) {
                 id="photo-category-select"
                 value={category}
                 onChange={(e) => setCategory(e.target.value as PhotoCategory)}
-                className="w-full px-3 py-2 text-sm bg-white border-2 border-ink rounded-lg cursor-pointer"
+                className="w-full px-3 py-2.5 sm:py-2 text-base sm:text-sm bg-white border-2 border-ink rounded-lg cursor-pointer"
               >
                 {PHOTO_CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
@@ -344,7 +348,7 @@ export function AddPhotoModal({ open, onClose, onSave }: AddPhotoModalProps) {
                 value={dateTaken}
                 onChange={(e) => setDateTaken(e.target.value)}
                 placeholder="12.28.2026"
-                className="w-full px-3.5 py-2 text-sm font-mono bg-white border-2 border-ink rounded-lg"
+                className="w-full px-3.5 py-2.5 sm:py-2 text-base sm:text-sm font-mono bg-white border-2 border-ink rounded-lg"
               />
             </div>
 
@@ -362,7 +366,7 @@ export function AddPhotoModal({ open, onClose, onSave }: AddPhotoModalProps) {
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
                 placeholder="Campus Lawn, Hilltop View..."
-                className="w-full px-3.5 py-2 text-sm bg-white border-2 border-ink rounded-lg"
+                className="w-full px-3.5 py-2.5 sm:py-2 text-base sm:text-sm bg-white border-2 border-ink rounded-lg"
               />
             </div>
 
@@ -380,7 +384,7 @@ export function AddPhotoModal({ open, onClose, onSave }: AddPhotoModalProps) {
                 value={caption}
                 onChange={(e) => setCaption(e.target.value)}
                 placeholder="Write a quick note about the moment..."
-                className="w-full px-3.5 py-2 text-sm bg-white border-2 border-ink rounded-lg resize-y"
+                className="w-full px-3.5 py-2.5 sm:py-2 text-base sm:text-sm bg-white border-2 border-ink rounded-lg resize-y"
               />
             </div>
           </div>
@@ -395,14 +399,14 @@ export function AddPhotoModal({ open, onClose, onSave }: AddPhotoModalProps) {
             <button
               type="button"
               onClick={handleClose}
-              className="btn-3d btn-3d-white px-4 py-2.5 text-sm font-bold rounded-xl cursor-pointer"
+              className="btn-3d btn-3d-white min-h-[44px] px-4 py-2.5 text-sm font-bold rounded-xl cursor-pointer"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting || processing}
-              className="btn-3d btn-3d-coral px-5 py-2.5 text-sm font-bold rounded-xl cursor-pointer disabled:opacity-60"
+              className="btn-3d btn-3d-coral min-h-[44px] px-5 py-2.5 text-sm font-bold rounded-xl cursor-pointer disabled:opacity-60"
             >
               {submitting ? 'Saving...' : 'Save to Gallery'}
             </button>

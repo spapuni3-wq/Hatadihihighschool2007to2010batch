@@ -1,9 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Database,
   Heart,
-  Image as ImageIcon,
   Phone,
   UserPlus,
   Users,
@@ -18,15 +17,18 @@ import {
 
 interface RegisterModalProps {
   open: boolean;
+  existingMembers?: MemberProfileRecord[];
   onClose: () => void;
   onRegistered: (record: MemberProfileRecord) => void;
 }
 
 export function RegisterModal({
   open,
+  existingMembers = [],
   onClose,
   onRegistered,
 }: RegisterModalProps) {
+  const submitLockRef = useRef(false);
   const [name, setName] = useState('');
   const [mobile, setMobile] = useState('');
   const [maritalStatus, setMaritalStatus] = useState<MaritalStatus>('Unmarried');
@@ -36,16 +38,23 @@ export function RegisterModal({
   const [error, setError] = useState<string | null>(null);
   const [savedRecord, setSavedRecord] = useState<MemberProfileRecord | null>(null);
 
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
     if (!open) return;
     setError(null);
     setSavedRecord(null);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -55,6 +64,9 @@ export function RegisterModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitLockRef.current || submitting) {
+      return;
+    }
     setError(null);
 
     if (trimmedName.length < 2) {
@@ -66,6 +78,19 @@ export function RegisterModal({
       return;
     }
 
+    const normName = trimmedName.toLowerCase().replace(/\s+/g, ' ');
+    const candidateCode = `FF-${digits.slice(-4).padStart(4, '0')}`;
+    const alreadyExists = existingMembers.some(
+      (m) =>
+        m.displayName.trim().toLowerCase().replace(/\s+/g, ' ') === normName &&
+        m.memberCode === candidateCode
+    );
+    if (alreadyExists) {
+      setError('You are already registered in Our Friend Database.');
+      return;
+    }
+
+    submitLockRef.current = true;
     setSubmitting(true);
     try {
       const record = await registerMemberWithProfile({
@@ -89,9 +114,91 @@ export function RegisterModal({
           : 'Could not save your registration right now. Please try again.'
       );
     } finally {
+      submitLockRef.current = false;
       setSubmitting(false);
     }
   };
+
+  if (savedRecord) {
+    return (
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="reg-success-title"
+        className="fixed inset-0 z-50 bg-ink/75 backdrop-blur-xs flex items-center justify-center p-4"
+        onClick={onClose}
+      >
+        <div
+          className="relative w-full max-w-sm bg-paper border-2 border-ink rounded-2xl shadow-[6px_6px_0_#1a1824] overflow-hidden text-center"
+          style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="bg-gradient-to-r from-teal to-emerald-500 px-5 py-6 border-b-2 border-ink text-white flex flex-col items-center gap-3">
+            <div className="w-16 h-16 rounded-full bg-white text-teal border-2 border-ink flex items-center justify-center shadow-[0_4px_0_#0f5e56]">
+              <CheckCircle2 className="w-9 h-9" aria-hidden="true" />
+            </div>
+            <h2
+              id="reg-success-title"
+              className="font-display text-2xl font-bold leading-tight"
+            >
+              Register Successfully!
+            </h2>
+          </div>
+
+          <div className="p-5 sm:p-6 space-y-5">
+            <div className="bg-white rounded-xl border-2 border-ink p-4 space-y-1.5 text-sm">
+              <p className="font-display text-xl font-bold text-ink break-words">
+                {savedRecord.displayName}
+              </p>
+              <p className="font-mono text-xs text-ink-muted">
+                Status:{' '}
+                <span className="font-bold text-ink">
+                  {savedRecord.maritalStatus || 'Unmarried'}
+                </span>
+                {savedRecord.maritalStatus === 'Married' && (
+                  <span>
+                    {' '}
+                    · Children:{' '}
+                    <span className="font-bold text-ink tabular-nums">
+                      {savedRecord.childrenCount ?? 0}
+                    </span>
+                  </span>
+                )}
+              </p>
+              {savedRecord.remarks && (
+                <p className="text-xs text-ink/85 pt-1 border-t border-ink/10 break-words">
+                  “{savedRecord.remarks}”
+                </p>
+              )}
+            </div>
+
+            <p className="text-xs text-ink-muted">
+              Your entry has been saved to Our Friend Database. Mobile number stays private with the admin.
+            </p>
+
+            <div className="flex flex-col sm:flex-row gap-2.5">
+              <button
+                type="button"
+                onClick={onClose}
+                className="btn-3d btn-3d-teal flex-1 min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 font-bold text-sm rounded-xl cursor-pointer"
+              >
+                <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                <span>OK</span>
+              </button>
+              <a
+                href="#friends-db"
+                onClick={onClose}
+                className="btn-3d btn-3d-cobalt flex-1 min-h-[46px] inline-flex items-center justify-center gap-2 px-4 py-2.5 font-bold text-sm rounded-xl"
+              >
+                <Database className="w-4 h-4" aria-hidden="true" />
+                <span>View List</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -113,12 +220,10 @@ export function RegisterModal({
             </div>
             <div className="min-w-0">
               <h2 className="font-display text-xl font-bold leading-tight truncate">
-                {savedRecord ? 'Registered!' : 'Register'}
+                Register
               </h2>
               <p className="text-xs text-white/90 truncate">
-                {savedRecord
-                  ? 'Added to Our Friend Database'
-                  : 'Fill in your details to join Our Friend Database'}
+                Fill in your details to join Our Friend Database
               </p>
             </div>
           </div>
@@ -132,65 +237,11 @@ export function RegisterModal({
           </button>
         </div>
 
-        <div className="p-5 sm:p-6">
-          {savedRecord ? (
-            <div className="space-y-5">
-              <div className="rounded-2xl border-2 border-ink bg-mint p-5 space-y-3 shadow-[0_4px_0_#127c71]">
-                <div className="flex items-center gap-2 text-teal font-bold text-sm">
-                  <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden="true" />
-                  <span>Thank you! Your name is now in Our Friend Database.</span>
-                </div>
-                <div className="bg-white rounded-xl border-2 border-ink p-4 space-y-1.5 text-sm">
-                  <p className="font-display text-xl font-bold text-ink">
-                    {savedRecord.displayName}
-                  </p>
-                  <p className="font-mono text-xs text-ink-muted">
-                    Status:{' '}
-                    <span className="font-bold text-ink">
-                      {savedRecord.maritalStatus || 'Unmarried'}
-                    </span>
-                    {savedRecord.maritalStatus === 'Married' && (
-                      <span>
-                        {' '}
-                        · Children:{' '}
-                        <span className="font-bold text-ink tabular-nums">
-                          {savedRecord.childrenCount ?? 0}
-                        </span>
-                      </span>
-                    )}
-                  </p>
-                  {savedRecord.remarks && (
-                    <p className="text-xs text-ink/85 pt-1 border-t border-ink/10">
-                      “{savedRecord.remarks}”
-                    </p>
-                  )}
-                </div>
-                <p className="font-mono text-[11px] text-ink-muted">
-                  Mobile number saved privately for admin use only.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <a
-                  href="#friends-db"
-                  onClick={onClose}
-                  className="btn-3d btn-3d-cobalt min-h-[48px] inline-flex items-center justify-center gap-2 px-4 py-2.5 font-bold text-sm rounded-xl"
-                >
-                  <Database className="w-4 h-4" aria-hidden="true" />
-                  <span>Our Friend Database</span>
-                </a>
-                <a
-                  href="#gallery"
-                  onClick={onClose}
-                  className="btn-3d btn-3d-mustard min-h-[48px] inline-flex items-center justify-center gap-2 px-4 py-2.5 font-bold text-sm rounded-xl"
-                >
-                  <ImageIcon className="w-4 h-4" aria-hidden="true" />
-                  <span>Open Gallery</span>
-                </a>
-              </div>
-            </div>
-          ) : (
-            <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+        <div
+          className="p-5 sm:p-6"
+          style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))' }}
+        >
+          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
               {/* Name */}
               <div className="space-y-1.5">
                 <label htmlFor="reg-name" className="block text-sm font-bold text-ink">
@@ -205,7 +256,7 @@ export function RegisterModal({
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Enter your full name"
                   autoComplete="name"
-                  className="w-full min-h-[46px] px-3.5 py-2.5 text-sm bg-white border-2 border-ink rounded-xl placeholder:text-ink-muted/70"
+                  className="w-full min-h-[46px] px-3.5 py-2.5 text-base sm:text-sm bg-white border-2 border-ink rounded-xl placeholder:text-ink-muted/70"
                 />
               </div>
 
@@ -229,7 +280,7 @@ export function RegisterModal({
                     onChange={(e) => setMobile(e.target.value)}
                     placeholder="e.g. 9876543210"
                     autoComplete="tel"
-                    className="w-full min-h-[46px] pl-10 pr-3.5 py-2.5 text-sm font-mono bg-white border-2 border-ink rounded-xl placeholder:text-ink-muted/70"
+                    className="w-full min-h-[46px] pl-10 pr-3.5 py-2.5 text-base sm:text-sm font-mono bg-white border-2 border-ink rounded-xl placeholder:text-ink-muted/70"
                   />
                 </div>
                 <p className="text-[11px] text-ink-muted">
@@ -286,7 +337,7 @@ export function RegisterModal({
                     inputMode="numeric"
                     value={childrenCount}
                     onChange={(e) => setChildrenCount(e.target.value)}
-                    className="w-full min-h-[44px] px-3.5 py-2 text-sm font-mono font-bold bg-white border-2 border-ink rounded-xl tabular-nums"
+                    className="w-full min-h-[44px] px-3.5 py-2 text-base sm:text-sm font-mono font-bold bg-white border-2 border-ink rounded-xl tabular-nums"
                   />
                 </div>
               )}
@@ -304,7 +355,7 @@ export function RegisterModal({
                   value={remarks}
                   onChange={(e) => setRemarks(e.target.value)}
                   placeholder="City, job, favorite memory, or a short hello..."
-                  className="w-full px-3.5 py-2.5 text-sm bg-white border-2 border-ink rounded-xl placeholder:text-ink-muted/70"
+                  className="w-full px-3.5 py-2.5 text-base sm:text-sm bg-white border-2 border-ink rounded-xl placeholder:text-ink-muted/70"
                 />
                 <p className="text-[11px] font-mono text-ink-muted text-right tabular-nums">
                   {remarks.length}/{LIMITS.remarksMax}
@@ -317,16 +368,15 @@ export function RegisterModal({
                 </p>
               )}
 
-              <button
-                type="submit"
-                disabled={submitting}
-                className="btn-3d btn-3d-teal w-full min-h-[50px] inline-flex items-center justify-center gap-2 px-5 py-3 font-bold text-base rounded-xl cursor-pointer disabled:opacity-60"
-              >
-                <UserPlus className="w-5 h-5" aria-hidden="true" />
-                <span>{submitting ? 'Saving...' : 'Register'}</span>
-              </button>
-            </form>
-          )}
+            <button
+              type="submit"
+              disabled={submitting}
+              className="btn-3d btn-3d-teal w-full min-h-[50px] inline-flex items-center justify-center gap-2 px-5 py-3 font-bold text-base rounded-xl cursor-pointer disabled:opacity-60"
+            >
+              <UserPlus className="w-5 h-5" aria-hidden="true" />
+              <span>{submitting ? 'Saving...' : 'Register'}</span>
+            </button>
+          </form>
         </div>
       </div>
     </div>

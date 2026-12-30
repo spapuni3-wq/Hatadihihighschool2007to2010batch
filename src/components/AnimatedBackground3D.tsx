@@ -1,116 +1,51 @@
-import { useEffect, useRef } from 'react';
-
-interface Particle {
-  x: number;
-  y: number;
-  r: number;
-  vy: number;
-  vx: number;
-  alpha: number;
-  hue: string;
-}
-
 export function AnimatedBackground3D() {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    let rafId = 0;
-    let width = 0;
-    let height = 0;
-    const hues = ['251,191,36', '34,211,238', '167,139,250', '251,113,133', '255,255,255'];
-    let particles: Particle[] = [];
-
-    const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      width = window.innerWidth;
-      height = window.innerHeight;
-      canvas.width = Math.floor(width * dpr);
-      canvas.height = Math.floor(height * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      const count = width < 768 ? 22 : 42;
-      particles = Array.from({ length: count }, () => ({
-        x: Math.random() * width,
-        y: Math.random() * height,
-        r: Math.random() * 2.2 + 0.8,
-        vy: -(Math.random() * 0.28 + 0.08),
-        vx: (Math.random() - 0.5) * 0.16,
-        alpha: Math.random() * 0.55 + 0.2,
-        hue: hues[Math.floor(Math.random() * hues.length)],
-      }));
-    };
-
-    const draw = () => {
-      ctx.clearRect(0, 0, width, height);
-      for (const p of particles) {
-        if (!prefersReduced) {
-          p.y += p.vy;
-          p.x += p.vx;
-          if (p.y < -10) {
-            p.y = height + 10;
-            p.x = Math.random() * width;
-          }
-          if (p.x < -10) p.x = width + 10;
-          if (p.x > width + 10) p.x = -10;
-        }
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(${p.hue}, ${p.alpha})`;
-        ctx.fill();
-      }
-      if (!prefersReduced) {
-        rafId = window.requestAnimationFrame(draw);
-      }
-    };
-
-    resize();
-    draw();
-    window.addEventListener('resize', resize);
-
-    return () => {
-      window.cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', resize);
-    };
-  }, []);
-
   return (
     <div
       aria-hidden="true"
-      className="fixed inset-0 -z-10 overflow-hidden pointer-events-none bg-[#080f24]"
+      className="fixed inset-0 -z-10 overflow-hidden pointer-events-none bg-[#12163b]"
     >
-      {/* Shifting royal aurora gradient */}
-      <div className="bg-aurora-3d absolute inset-0" />
+      {/* Vibrant static GPU-fast festive gradient (royal indigo, sunset berry, teal, and warm gold) */}
+      <div
+        className="absolute inset-0"
+        style={{
+          backgroundImage: [
+            'radial-gradient(circle at 10% 8%, rgba(251, 191, 36, 0.42) 0%, rgba(251, 191, 36, 0) 40%)',
+            'radial-gradient(circle at 90% 10%, rgba(34, 211, 238, 0.38) 0%, rgba(34, 211, 238, 0) 42%)',
+            'radial-gradient(circle at 52% 38%, rgba(244, 63, 94, 0.28) 0%, rgba(244, 63, 94, 0) 45%)',
+            'radial-gradient(circle at 14% 72%, rgba(16, 185, 129, 0.30) 0%, rgba(16, 185, 129, 0) 42%)',
+            'radial-gradient(circle at 86% 78%, rgba(168, 85, 247, 0.40) 0%, rgba(168, 85, 247, 0) 46%)',
+            'linear-gradient(145deg, #1a1040 0%, #1e2a6e 32%, #0f4c6c 64%, #3b175c 100%)',
+          ].join(', '),
+        }}
+      />
 
-      {/* Luminous floating 3D depth spheres */}
-      <div className="bg-orb bg-orb-gold" />
-      <div className="bg-orb bg-orb-cyan" />
-      <div className="bg-orb bg-orb-violet" />
-      <div className="bg-orb bg-orb-rose" />
+      {/* Subtle bright celebratory grid lines */}
+      <div
+        className="absolute inset-0 opacity-22"
+        style={{
+          backgroundImage:
+            'linear-gradient(to right, rgba(103, 232, 249, 0.22) 1px, transparent 1px), linear-gradient(to bottom, rgba(253, 224, 71, 0.18) 1px, transparent 1px)',
+          backgroundSize: '64px 64px',
+        }}
+      />
 
-      {/* 3D moving perspective floor grid */}
-      <div className="bg-grid-stage">
-        <div className="bg-grid-plane" />
-      </div>
+      {/* Soft festive dot pattern overlay (zero blur cost) */}
+      <div
+        className="absolute inset-0 opacity-25"
+        style={{
+          backgroundImage:
+            'radial-gradient(rgba(255, 255, 255, 0.5) 1px, transparent 1px)',
+          backgroundSize: '32px 32px',
+          backgroundPosition: '16px 16px',
+        }}
+      />
 
-      {/* Subtle spinning 3D ring accents */}
-      <div className="bg-ring bg-ring-a" />
-      <div className="bg-ring bg-ring-b" />
-
-      {/* Ambient starlight particle layer */}
-      <canvas ref={canvasRef} className="absolute inset-0 w-full h-full opacity-75" />
-
-      {/* Soft top/bottom vignette for sharp foreground legibility */}
+      {/* Gentle edge vignette to keep white cards and headlines crisp */}
       <div
         className="absolute inset-0"
         style={{
           background:
-            'radial-gradient(circle at 50% 25%, rgba(8,15,36,0.08) 0%, rgba(8,15,36,0.52) 100%)',
+            'radial-gradient(circle at 50% 25%, rgba(18,22,59,0) 0%, rgba(10,12,36,0.34) 100%)',
         }}
       />
     </div>

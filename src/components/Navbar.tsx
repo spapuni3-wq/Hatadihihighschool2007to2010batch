@@ -31,16 +31,17 @@ export function Navbar({
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-white/15 bg-[#080f24]/88 backdrop-blur-md shadow-[0_8px_28px_rgba(2,6,23,0.45)]">
+    <header className="sticky top-0 z-40 border-b border-white/20 bg-gradient-to-r from-[#1a1040] via-[#132559] to-[#2e104d] shadow-[0_8px_28px_rgba(12,8,34,0.48)]">
+      <div className="h-1 w-full rainbow-bar" aria-hidden="true" />
       {/* Compact gold-accented developer credit bar */}
-      <div className="bg-gradient-to-r from-[#050918] via-[#131d47] to-[#050918] border-b border-amber-400/25">
+      <div className="bg-gradient-to-r from-[#2e104d] via-[#1e1b5c] to-[#0f3c5c] border-b border-amber-300/35">
         <div className="max-w-7xl mx-auto px-4 sm:px-8 py-1.5 flex items-center justify-between gap-2 text-[11px] sm:text-xs">
-          <span className="font-medium tracking-wide text-amber-300 truncate">
+          <span className="font-medium tracking-wide text-amber-200 truncate">
             Developed by Soumyaranjan Sahu (7008424759)
           </span>
           <a
             href="tel:7008424759"
-            className="hidden sm:inline-flex items-center gap-1.5 font-mono text-cyan-200 hover:text-amber-300 transition-colors whitespace-nowrap shrink-0"
+            className="hidden sm:inline-flex items-center gap-1.5 font-mono text-cyan-200 hover:text-amber-200 transition-colors whitespace-nowrap shrink-0"
           >
             <Phone className="w-3 h-3" aria-hidden="true" />
             <span>Call Developer</span>
