@@ -4,7 +4,7 @@ import {
   ChevronRight,
   Download,
   Heart,
-  Trash2,
+  Pencil,
   X,
 } from 'lucide-react';
 import type { PhotoRecord } from '../types/scrapbook';
@@ -80,6 +80,18 @@ export function PhotoLightbox({
             className="w-full h-full max-h-[60vh] lg:max-h-[92vh] object-contain"
           />
 
+          {canDelete && (
+            <button
+              type="button"
+              onClick={() => onDelete(photo)}
+              title="Edit / Delete photo"
+              aria-label={`Edit or delete ${photo.title}`}
+              className="absolute top-3 left-3 z-20 w-9 h-9 rounded-full bg-white/95 border-2 border-ink text-ink hover:bg-amber-200 flex items-center justify-center shadow-[0_2px_0_#0f172a] cursor-pointer transition-colors"
+            >
+              <Pencil className="w-4 h-4" aria-hidden="true" />
+            </button>
+          )}
+
           <span className="date-stamp absolute bottom-3 right-4 text-xs sm:text-sm font-semibold">
             {photo.dateTaken}
           </span>
@@ -152,40 +164,26 @@ export function PhotoLightbox({
               <span>Download Image</span>
             </button>
 
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => onToggleLike(photo)}
-                disabled={photo.isFeatured}
-                className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg border-2 border-ink text-xs font-semibold tabular-nums ${
-                  photo.isFeatured
-                    ? 'bg-paper-alt text-ink-muted cursor-default'
-                    : isLiked
-                      ? 'bg-peach text-coral cursor-pointer'
-                      : 'bg-white text-ink hover:bg-peach cursor-pointer'
-                }`}
-              >
-                <Heart
-                  className={`w-4 h-4 ${isLiked ? 'fill-current' : ''}`}
-                  aria-hidden="true"
-                />
-                <span>
-                  {photo.likesCount} {photo.likesCount === 1 ? 'Like' : 'Likes'}
-                </span>
-              </button>
-
-              {canDelete && (
-                <button
-                  type="button"
-                  onClick={() => onDelete(photo)}
-                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg border-2 border-ink bg-white text-coral text-xs font-semibold hover:bg-peach cursor-pointer"
-                  aria-label="Delete photo"
-                >
-                  <Trash2 className="w-4 h-4" />
-                  <span>Delete</span>
-                </button>
-              )}
-            </div>
+            <button
+              type="button"
+              onClick={() => onToggleLike(photo)}
+              disabled={photo.isFeatured}
+              className={`w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-lg border-2 border-ink text-xs font-semibold tabular-nums ${
+                photo.isFeatured
+                  ? 'bg-paper-alt text-ink-muted cursor-default'
+                  : isLiked
+                    ? 'bg-peach text-coral cursor-pointer'
+                    : 'bg-white text-ink hover:bg-peach cursor-pointer'
+              }`}
+            >
+              <Heart
+                className={`w-4 h-4 ${isLiked ? 'fill-current' : ''}`}
+                aria-hidden="true"
+              />
+              <span>
+                {photo.likesCount} {photo.likesCount === 1 ? 'Like' : 'Likes'}
+              </span>
+            </button>
           </div>
         </div>
       </div>

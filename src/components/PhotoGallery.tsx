@@ -9,11 +9,11 @@ import {
   LayoutGrid,
   List,
   Pause,
+  Pencil,
   Play,
   Plus,
   Search,
   SlidersHorizontal,
-  Trash2,
 } from 'lucide-react';
 import {
   loadGalleryViewMode,
@@ -299,30 +299,43 @@ export function PhotoGallery({
                   />
                 )}
 
-                {/* Top counter badge & autoplay */}
+                {/* Top counter badge, autoplay & edit/delete pencil icon */}
                 <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2 pointer-events-none">
                   <span className="px-3 py-1 rounded-lg bg-slate-950/85 border border-white/25 text-white font-mono text-xs font-bold tabular-nums">
                     {slideIndex + 1} / {filteredPhotos.length}
                   </span>
-                  {filteredPhotos.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => setAutoPlay((p) => !p)}
-                      className="pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-950/85 border border-white/25 text-amber-300 text-xs font-bold cursor-pointer hover:bg-slate-900"
-                    >
-                      {autoPlay ? (
-                        <>
-                          <Pause className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Pause</span>
-                        </>
-                      ) : (
-                        <>
-                          <Play className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Auto Play</span>
-                        </>
-                      )}
-                    </button>
-                  )}
+                  <div className="flex items-center gap-2 pointer-events-auto">
+                    {filteredPhotos.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setAutoPlay((p) => !p)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-950/85 border border-white/25 text-amber-300 text-xs font-bold cursor-pointer hover:bg-slate-900"
+                      >
+                        {autoPlay ? (
+                          <>
+                            <Pause className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Pause</span>
+                          </>
+                        ) : (
+                          <>
+                            <Play className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Auto Play</span>
+                          </>
+                        )}
+                      </button>
+                    )}
+                    {!activeSlide.isFeatured && (
+                      <button
+                        type="button"
+                        onClick={() => void onDelete(activeSlide)}
+                        title="Edit / Delete photo"
+                        aria-label={`Edit or delete ${activeSlide.title}`}
+                        className="w-8 h-8 rounded-full bg-white/95 border-2 border-ink text-ink hover:bg-amber-200 flex items-center justify-center shadow-[0_2px_0_#0f172a] cursor-pointer transition-colors"
+                      >
+                        <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {/* Left / Right navigation arrows */}
@@ -420,18 +433,6 @@ export function PhotoGallery({
                     <Download className="w-4 h-4" aria-hidden="true" />
                     <span>Download</span>
                   </button>
-
-                  {!activeSlide.isFeatured && (
-                    <button
-                      type="button"
-                      onClick={() => void onDelete(activeSlide)}
-                      aria-label={`Delete ${activeSlide.title}`}
-                      className="btn-3d btn-3d-coral min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap"
-                    >
-                      <Trash2 className="w-4 h-4" aria-hidden="true" />
-                      <span>Delete</span>
-                    </button>
-                  )}
                 </div>
               </div>
             </div>
@@ -489,27 +490,40 @@ export function PhotoGallery({
                   key={photo.id}
                   className={`zine-card-sm rounded-xl p-3 flex items-center gap-3.5 ${cardBg}`}
                 >
-                  <button
-                    type="button"
-                    onClick={() => onOpenLightbox(photo)}
-                    className="relative shrink-0 w-24 h-20 sm:w-28 sm:h-24 rounded-lg overflow-hidden border-2 border-ink bg-paper-alt cursor-pointer"
-                  >
-                    {failedImages.has(photo.id) ? (
-                      <div className="w-full h-full bg-butter flex items-center justify-center">
-                        <ImageIcon className="w-6 h-6 text-ink" aria-hidden="true" />
-                      </div>
-                    ) : (
-                      <img
-                        src={photo.imageSource}
-                        alt={photo.title}
-                        loading="lazy"
-                        decoding="async"
-                        referrerPolicy="no-referrer"
-                        onError={() => markFailed(photo.id)}
-                        className="w-full h-full object-cover object-center"
-                      />
+                  <div className="relative shrink-0 w-24 h-20 sm:w-28 sm:h-24">
+                    <button
+                      type="button"
+                      onClick={() => onOpenLightbox(photo)}
+                      className="w-full h-full rounded-lg overflow-hidden border-2 border-ink bg-paper-alt cursor-pointer block"
+                    >
+                      {failedImages.has(photo.id) ? (
+                        <div className="w-full h-full bg-butter flex items-center justify-center">
+                          <ImageIcon className="w-6 h-6 text-ink" aria-hidden="true" />
+                        </div>
+                      ) : (
+                        <img
+                          src={photo.imageSource}
+                          alt={photo.title}
+                          loading="lazy"
+                          decoding="async"
+                          referrerPolicy="no-referrer"
+                          onError={() => markFailed(photo.id)}
+                          className="w-full h-full object-cover object-center"
+                        />
+                      )}
+                    </button>
+                    {!photo.isFeatured && (
+                      <button
+                        type="button"
+                        onClick={() => void onDelete(photo)}
+                        title="Edit / Delete photo"
+                        aria-label={`Edit or delete ${photo.title}`}
+                        className="absolute top-1 right-1 w-6 h-6 rounded-full bg-white/95 border border-ink text-ink hover:bg-amber-200 flex items-center justify-center shadow-[0_1.5px_0_#0f172a] cursor-pointer transition-colors"
+                      >
+                        <Pencil className="w-3 h-3" aria-hidden="true" />
+                      </button>
                     )}
-                  </button>
+                  </div>
 
                   <div className="flex-1 min-w-0 space-y-1.5">
                     <div>
@@ -558,18 +572,6 @@ export function PhotoGallery({
                         <Download className="w-3 h-3" aria-hidden="true" />
                         <span>Save</span>
                       </button>
-
-                      {!photo.isFeatured && (
-                        <button
-                          type="button"
-                          onClick={() => void onDelete(photo)}
-                          aria-label={`Delete ${photo.title}`}
-                          className="btn-3d btn-3d-coral inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer"
-                        >
-                          <Trash2 className="w-3 h-3" aria-hidden="true" />
-                          <span>Delete</span>
-                        </button>
-                      )}
                     </div>
                   </div>
                 </article>
@@ -595,34 +597,48 @@ export function PhotoGallery({
                   key={photo.id}
                   className={`zine-card relative rounded-xl p-2 sm:p-3.5 pb-2.5 sm:pb-4 flex flex-col min-w-0 ${gridBg}`}
                 >
-                  <button
-                    type="button"
-                    onClick={() => onOpenLightbox(photo)}
-                    className="relative w-full aspect-[4/3] overflow-hidden rounded-lg border-2 border-ink bg-paper-alt cursor-pointer"
-                  >
-                    {hasBroken ? (
-                      <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-mint via-butter to-peach p-3 text-center">
-                        <ImageIcon className="w-6 h-6 sm:w-8 sm:h-8 text-ink" aria-hidden="true" />
-                        <span className="font-display font-bold text-ink text-[11px] sm:text-sm line-clamp-2">
-                          {photo.title}
-                        </span>
-                      </div>
-                    ) : (
-                      <img
-                        src={photo.imageSource}
-                        alt={photo.title}
-                        loading="lazy"
-                        decoding="async"
-                        referrerPolicy="no-referrer"
-                        onError={() => markFailed(photo.id)}
-                        className="w-full h-full object-cover object-center"
-                      />
+                  <div className="relative w-full aspect-[4/3]">
+                    <button
+                      type="button"
+                      onClick={() => onOpenLightbox(photo)}
+                      className="relative w-full h-full overflow-hidden rounded-lg border-2 border-ink bg-paper-alt cursor-pointer block"
+                    >
+                      {hasBroken ? (
+                        <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-mint via-butter to-peach p-3 text-center">
+                          <ImageIcon className="w-6 h-6 sm:w-8 sm:h-8 text-ink" aria-hidden="true" />
+                          <span className="font-display font-bold text-ink text-[11px] sm:text-sm line-clamp-2">
+                            {photo.title}
+                          </span>
+                        </div>
+                      ) : (
+                        <img
+                          src={photo.imageSource}
+                          alt={photo.title}
+                          loading="lazy"
+                          decoding="async"
+                          referrerPolicy="no-referrer"
+                          onError={() => markFailed(photo.id)}
+                          className="w-full h-full object-cover object-center"
+                        />
+                      )}
+                      <div className="absolute inset-x-0 bottom-0 h-12 sm:h-16 bg-gradient-to-t from-black/70 to-transparent pointer-events-none" />
+                      <span className="date-stamp absolute bottom-1.5 right-1.5 sm:bottom-2 sm:right-2.5 text-[10px] sm:text-xs font-semibold">
+                        {photo.dateTaken}
+                      </span>
+                    </button>
+
+                    {!photo.isFeatured && (
+                      <button
+                        type="button"
+                        onClick={() => void onDelete(photo)}
+                        title="Edit / Delete photo"
+                        aria-label={`Edit or delete ${photo.title}`}
+                        className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 w-7 h-7 sm:w-8 sm:h-8 rounded-full bg-white/95 border-2 border-ink text-ink hover:bg-amber-200 flex items-center justify-center shadow-[0_2px_0_#0f172a] cursor-pointer transition-colors"
+                      >
+                        <Pencil className="w-3.5 h-3.5" aria-hidden="true" />
+                      </button>
                     )}
-                    <div className="absolute inset-x-0 bottom-0 h-12 sm:h-16 bg-gradient-to-t from-black/70 to-transparent pointer-events-none" />
-                    <span className="date-stamp absolute bottom-1.5 right-1.5 sm:bottom-2 sm:right-2.5 text-[10px] sm:text-xs font-semibold">
-                      {photo.dateTaken}
-                    </span>
-                  </button>
+                  </div>
 
                   <div className="pt-2 sm:pt-3.5 flex-1 flex flex-col justify-between gap-2 sm:gap-3 min-w-0">
                     <div className="min-w-0">
@@ -683,33 +699,15 @@ export function PhotoGallery({
                         </button>
                       </div>
 
-                      <div
-                        className={`grid gap-1.5 ${
-                          photo.isFeatured ? 'grid-cols-1' : 'grid-cols-2'
-                        }`}
+                      <button
+                        type="button"
+                        onClick={() => onDownload(photo)}
+                        aria-label={`Download ${photo.title}`}
+                        className="btn-3d btn-3d-mustard w-full min-h-[34px] sm:min-h-[38px] inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold cursor-pointer whitespace-nowrap"
                       >
-                        <button
-                          type="button"
-                          onClick={() => onDownload(photo)}
-                          aria-label={`Download ${photo.title}`}
-                          className="btn-3d btn-3d-mustard min-h-[34px] sm:min-h-[38px] inline-flex items-center justify-center gap-1 px-1.5 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold cursor-pointer whitespace-nowrap"
-                        >
-                          <Download className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
-                          <span className="truncate">Save</span>
-                        </button>
-
-                        {!photo.isFeatured && (
-                          <button
-                            type="button"
-                            onClick={() => void onDelete(photo)}
-                            aria-label={`Delete ${photo.title}`}
-                            className="btn-3d btn-3d-coral min-h-[34px] sm:min-h-[38px] inline-flex items-center justify-center gap-1 px-1.5 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold cursor-pointer whitespace-nowrap"
-                          >
-                            <Trash2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
-                            <span className="truncate">Delete</span>
-                          </button>
-                        )}
-                      </div>
+                        <Download className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
+                        <span>Download</span>
+                      </button>
                     </div>
                   </div>
                 </article>
