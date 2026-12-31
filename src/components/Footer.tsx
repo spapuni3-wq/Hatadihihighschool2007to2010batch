@@ -1,6 +1,10 @@
 import { GraduationCap, Phone } from 'lucide-react';
 
-export function Footer() {
+interface FooterProps {
+  onOpenAdmin: () => void;
+}
+
+export function Footer({ onOpenAdmin }: FooterProps) {
   return (
     <footer className="border-t border-white/20 bg-gradient-to-r from-[#1b1042] via-[#112456] to-[#34114c] text-slate-100">
       <div className="h-1 w-full rainbow-bar" aria-hidden="true" />
@@ -13,8 +17,15 @@ export function Footer() {
             <p className="font-display text-lg font-bold text-white leading-tight">
               Hatadihi High School · 2010 Batch
             </p>
-            <p className="text-xs text-slate-300/80">
-              Developed by Soumyaranjan Sahu (7008424759) · Friends Forever Alumni Portal
+            <p className="text-xs text-slate-300/85">
+              <button
+                type="button"
+                onClick={onOpenAdmin}
+                className="text-left text-slate-200 hover:text-amber-300 underline decoration-amber-300/40 underline-offset-4 transition-colors cursor-pointer"
+              >
+                Developed by Soumyaranjan Sahu (7008424759)
+              </button>
+              <span> · Friends Forever Alumni Portal</span>
             </p>
           </div>
         </div>

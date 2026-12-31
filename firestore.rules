@@ -277,9 +277,8 @@ service cloud.firestore {
                 && !existsAfter(/databases/$(database)/documents/photos/$(photoId)/likes/$(request.auth.uid)))
             ))
         );
-      allow delete: if isVerified()
-        && isValidId(photoId)
-        && (existing().authorId == request.auth.uid || isAdmin());
+      allow delete: if isValidId(photoId)
+        && existing().isPublic == true;
 
       match /likes/{userId} {
         allow get: if isSignedIn() && isValidId(photoId) && isValidId(userId) && request.auth.uid == userId;

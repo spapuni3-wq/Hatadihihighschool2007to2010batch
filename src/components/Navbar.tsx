@@ -6,27 +6,22 @@ import {
   Menu,
   Phone,
   Plus,
-  Shield,
   UserPlus,
   X,
 } from 'lucide-react';
 
 interface NavbarProps {
   onAddPhoto: () => void;
-  onOpenAdmin: () => void;
   onOpenRegister: () => void;
   photosCount: number;
   friendsCount: number;
-  isAdmin: boolean;
 }
 
 export function Navbar({
   onAddPhoto,
-  onOpenAdmin,
   onOpenRegister,
   photosCount,
   friendsCount,
-  isAdmin,
 }: NavbarProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -101,17 +96,6 @@ export function Navbar({
           >
             <span>Board</span>
           </a>
-
-          <button
-            type="button"
-            onClick={onOpenAdmin}
-            className={`btn-3d ${
-              isAdmin ? 'btn-3d-plum' : 'btn-3d-white'
-            } inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl cursor-pointer whitespace-nowrap shrink-0`}
-          >
-            <Shield className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Admin</span>
-          </button>
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -202,17 +186,6 @@ export function Navbar({
           >
             <span>Message Board</span>
           </a>
-          <button
-            type="button"
-            onClick={() => {
-              setMobileOpen(false);
-              onOpenAdmin();
-            }}
-            className="col-span-2 btn-3d btn-3d-plum min-h-[44px] flex items-center justify-center gap-2 px-3 rounded-xl text-sm font-bold cursor-pointer"
-          >
-            <Shield className="w-4 h-4" aria-hidden="true" />
-            <span>Admin Panel</span>
-          </button>
           <a
             href="tel:7008424759"
             className="col-span-2 min-h-[42px] flex items-center justify-center gap-2 px-3 rounded-xl bg-amber-300/15 border border-amber-300/40 text-xs font-mono font-bold text-amber-300"

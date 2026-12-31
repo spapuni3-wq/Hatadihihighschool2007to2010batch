@@ -7,7 +7,7 @@ import type {
 const PHOTOS_CACHE_KEY = 'hhs2010_cache_photos_v1';
 const MESSAGES_CACHE_KEY = 'hhs2010_cache_messages_v1';
 const MEMBERS_CACHE_KEY = 'hhs2010_cache_members_v1';
-const GALLERY_VIEW_KEY = 'hhs2010_gallery_view_v1';
+const GALLERY_VIEW_KEY = 'hhs2010_gallery_view_v2';
 
 // Safe character budget (~2.8M chars ≈ ~2.8MB ASCII) to stay well under localStorage's ~5MB limit
 const MAX_PHOTOS_CACHE_CHARS = 2_800_000;
@@ -105,7 +105,7 @@ export function loadGalleryViewMode(): GalleryViewMode {
   } catch {
     // Ignore storage errors
   }
-  return 'slider';
+  return 'grid';
 }
 
 export function saveGalleryViewMode(mode: GalleryViewMode): void {

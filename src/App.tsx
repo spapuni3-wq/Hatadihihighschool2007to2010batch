@@ -76,10 +76,40 @@ function ScrapbookContent() {
     () => loadCachedPhotos().length === 0
   );
   const [uploadOpen, setUploadOpen] = useState(false);
-  const [adminOpen, setAdminOpen] = useState(false);
+  const [isAdminPage, setIsAdminPage] = useState(
+    () => typeof window !== 'undefined' && window.location.hash === '#admin'
+  );
   const [registerOpen, setRegisterOpen] = useState(false);
   const [activeLightboxId, setActiveLightboxId] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastNotice | null>(null);
+
+  useEffect(() => {
+    const syncHash = () => {
+      setIsAdminPage(window.location.hash === '#admin');
+    };
+    window.addEventListener('hashchange', syncHash);
+    return () => window.removeEventListener('hashchange', syncHash);
+  }, []);
+
+  const openAdminPage = useCallback(() => {
+    if (window.location.hash !== '#admin') {
+      window.location.hash = '#admin';
+    }
+    setIsAdminPage(true);
+    window.scrollTo(0, 0);
+  }, []);
+
+  const closeAdminPage = useCallback(() => {
+    if (window.location.hash === '#admin') {
+      window.history.replaceState(
+        null,
+        '',
+        window.location.pathname + window.location.search
+      );
+    }
+    setIsAdminPage(false);
+    window.scrollTo(0, 0);
+  }, []);
 
   const showToast = useCallback(
     (text: string, tone: ToastNotice['tone'] = 'success') => {
@@ -179,7 +209,7 @@ function ScrapbookContent() {
     return () => {
       active = false;
     };
-  }, [isAdmin, adminOpen]);
+  }, [isAdmin, isAdminPage]);
 
   useEffect(() => {
     if (!user || cloudPhotos.length === 0) {
@@ -227,15 +257,27 @@ function ScrapbookContent() {
   };
 
   const handleDeletePhoto = async (photo: PhotoRecord) => {
-    if (!user || photo.isFeatured) return;
-    await deletePhotoRecord(photo.id);
-    setCloudPhotos((prev) => {
-      const next = prev.filter((p) => p.id !== photo.id);
-      saveCachedPhotos(next);
-      return next;
-    });
-    setActiveLightboxId(null);
-    showToast(`Removed “${photo.title}” from the gallery.`, 'info');
+    if (photo.isFeatured) return;
+    try {
+      await deletePhotoRecord(photo.id);
+      setCloudPhotos((prev) => {
+        const next = prev.filter((p) => p.id !== photo.id);
+        saveCachedPhotos(next);
+        return next;
+      });
+      setActiveLightboxId((prev) => (prev === photo.id ? null : prev));
+      showToast(`Removed “${photo.title}” from the gallery.`, 'info');
+    } catch (err) {
+      if (isQuotaError(err)) {
+        showToast(
+          'Daily database quota reached. Please try deleting again after reset.',
+          'error'
+        );
+      } else {
+        showToast('Could not delete this photo right now. Please try again.', 'error');
+      }
+      throw err;
+    }
   };
 
   const handleToggleLike = async (photo: PhotoRecord) => {
@@ -392,65 +434,102 @@ function ScrapbookContent() {
   };
 
   return (
-    <div className="relative min-h-screen flex flex-col pb-16 md:pb-0">
+    <div
+      className={`relative min-h-screen flex flex-col ${
+        isAdminPage ? '' : 'pb-16 md:pb-0'
+      }`}
+    >
       <AnimatedBackground3D />
-      <Navbar
-        onAddPhoto={() => setUploadOpen(true)}
-        onOpenAdmin={() => setAdminOpen(true)}
-        onOpenRegister={() => setRegisterOpen(true)}
-        photosCount={allPhotos.length}
-        friendsCount={members.length}
-        isAdmin={isAdmin}
-      />
 
-      <main className="flex-1">
-        <HeroSection
-          featuredPhotos={FEATURED_PHOTOS}
-          stats={{
-            photosCount: allPhotos.length,
-            friendsCount: members.length,
-            messagesCount: allMessages.length,
-          }}
-          onOpenRegister={() => setRegisterOpen(true)}
-          onInspectPhoto={(photo) => setActiveLightboxId(photo.id)}
-        />
+      {isAdminPage ? (
+        <main className="flex-1">
+          <AdminPanel
+            onBack={closeAdminPage}
+            cloudPhotos={cloudPhotos}
+            cloudMessages={cloudMessages}
+            members={members}
+            memberContacts={memberContacts}
+            onRefresh={refreshAllData}
+            onAddPhoto={() => setUploadOpen(true)}
+            onMemberAdded={handleMemberRegistered}
+            onInspectPhoto={(photo) => setActiveLightboxId(photo.id)}
+            onDownloadPhoto={(photo) => void handleDownloadPhoto(photo)}
+            onUpdatePhoto={handleUpdatePhoto}
+            onDeletePhoto={handleDeletePhoto}
+            onUpdateMessage={handleUpdateMessage}
+            onDeleteMessage={handleDeleteMessage}
+            onUpdateMember={handleUpdateMember}
+            onDeleteMember={handleDeleteMember}
+          />
+        </main>
+      ) : (
+        <>
+          <Navbar
+            onAddPhoto={() => setUploadOpen(true)}
+            onOpenRegister={() => setRegisterOpen(true)}
+            photosCount={allPhotos.length}
+            friendsCount={members.length}
+          />
 
-        <PhotoGallery
-          photos={allPhotos}
-          loading={loadingData}
-          likedPhotoIds={likedPhotoIds}
-          onAddPhoto={() => setUploadOpen(true)}
-          onOpenLightbox={(photo) => setActiveLightboxId(photo.id)}
-          onDownload={(photo) => void handleDownloadPhoto(photo)}
-          onToggleLike={(photo) => void handleToggleLike(photo)}
-        />
+          <main className="flex-1">
+            <HeroSection
+              featuredPhotos={FEATURED_PHOTOS}
+              stats={{
+                photosCount: allPhotos.length,
+                friendsCount: members.length,
+                messagesCount: allMessages.length,
+              }}
+              onOpenRegister={() => setRegisterOpen(true)}
+              onInspectPhoto={(photo) => setActiveLightboxId(photo.id)}
+            />
 
-        <FriendsDatabaseSection
-          members={members}
-          loading={loadingData}
-          onOpenRegister={() => setRegisterOpen(true)}
-        />
+            <PhotoGallery
+              photos={allPhotos}
+              loading={loadingData}
+              likedPhotoIds={likedPhotoIds}
+              onAddPhoto={() => setUploadOpen(true)}
+              onOpenLightbox={(photo) => setActiveLightboxId(photo.id)}
+              onDownload={(photo) => void handleDownloadPhoto(photo)}
+              onToggleLike={(photo) => void handleToggleLike(photo)}
+              onDelete={async (photo) => {
+                try {
+                  await handleDeletePhoto(photo);
+                } catch {
+                  // Toast already shown inside handleDeletePhoto
+                }
+              }}
+            />
 
-        <MessageBoard
-          messages={allMessages}
-          loading={loadingData}
-          onPostMessage={handlePostMessage}
-          onDeleteMessage={handleDeleteMessage}
-        />
+            <FriendsDatabaseSection
+              members={members}
+              loading={loadingData}
+              onOpenRegister={() => setRegisterOpen(true)}
+            />
 
-        <HighlightsSection
-          featuredPhotos={FEATURED_PHOTOS}
-          onDownload={(photo) => void handleDownloadPhoto(photo)}
-          onInspect={(photo) => setActiveLightboxId(photo.id)}
-        />
+            <MessageBoard
+              messages={allMessages}
+              loading={loadingData}
+              onPostMessage={handlePostMessage}
+              onDeleteMessage={handleDeleteMessage}
+            />
 
-        <MemoryShowcase3D
-          photos={allPhotos}
-          onSelectPhoto={(photo) => setActiveLightboxId(photo.id)}
-        />
-      </main>
+            <HighlightsSection
+              featuredPhotos={FEATURED_PHOTOS}
+              onDownload={(photo) => void handleDownloadPhoto(photo)}
+              onInspect={(photo) => setActiveLightboxId(photo.id)}
+            />
 
-      <Footer />
+            <MemoryShowcase3D
+              photos={allPhotos}
+              onSelectPhoto={(photo) => setActiveLightboxId(photo.id)}
+            />
+          </main>
+
+          <Footer onOpenAdmin={openAdminPage} />
+
+          <MobileNavBar onOpenRegister={() => setRegisterOpen(true)} />
+        </>
+      )}
 
       <RegisterModal
         open={registerOpen}
@@ -465,31 +544,6 @@ function ScrapbookContent() {
         onSave={handleSavePhoto}
       />
 
-      <AdminPanel
-        open={adminOpen}
-        onClose={() => setAdminOpen(false)}
-        cloudPhotos={cloudPhotos}
-        cloudMessages={cloudMessages}
-        members={members}
-        memberContacts={memberContacts}
-        onRefresh={refreshAllData}
-        onAddPhoto={() => setUploadOpen(true)}
-        onMemberAdded={handleMemberRegistered}
-        onInspectPhoto={(photo) => setActiveLightboxId(photo.id)}
-        onDownloadPhoto={(photo) => void handleDownloadPhoto(photo)}
-        onUpdatePhoto={handleUpdatePhoto}
-        onDeletePhoto={handleDeletePhoto}
-        onUpdateMessage={handleUpdateMessage}
-        onDeleteMessage={handleDeleteMessage}
-        onUpdateMember={handleUpdateMember}
-        onDeleteMember={handleDeleteMember}
-      />
-
-      <MobileNavBar
-        onOpenAdmin={() => setAdminOpen(true)}
-        onOpenRegister={() => setRegisterOpen(true)}
-      />
-
       <PhotoLightbox
         photo={activeLightboxPhoto}
         hasPrev={activeLightboxIndex > 0}
@@ -499,12 +553,7 @@ function ScrapbookContent() {
         isLiked={
           activeLightboxPhoto ? likedPhotoIds.has(activeLightboxPhoto.id) : false
         }
-        canDelete={Boolean(
-          activeLightboxPhoto &&
-            !activeLightboxPhoto.isFeatured &&
-            user &&
-            (user.uid === activeLightboxPhoto.authorId || isAdmin)
-        )}
+        canDelete={Boolean(activeLightboxPhoto && !activeLightboxPhoto.isFeatured)}
         onClose={() => setActiveLightboxId(null)}
         onPrev={() => {
           if (activeLightboxIndex > 0) {
@@ -518,7 +567,13 @@ function ScrapbookContent() {
         }}
         onDownload={(photo) => void handleDownloadPhoto(photo)}
         onToggleLike={(photo) => void handleToggleLike(photo)}
-        onDelete={(photo) => void handleDeletePhoto(photo)}
+        onDelete={async (photo) => {
+          try {
+            await handleDeletePhoto(photo);
+          } catch {
+            // Toast already shown inside handleDeletePhoto
+          }
+        }}
       />
 
       {toast && (

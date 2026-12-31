@@ -13,6 +13,7 @@ import {
   Plus,
   Search,
   SlidersHorizontal,
+  Trash2,
 } from 'lucide-react';
 import {
   loadGalleryViewMode,
@@ -33,6 +34,7 @@ interface PhotoGalleryProps {
   onOpenLightbox: (photo: PhotoRecord) => void;
   onDownload: (photo: PhotoRecord) => void;
   onToggleLike: (photo: PhotoRecord) => void;
+  onDelete: (photo: PhotoRecord) => Promise<void> | void;
 }
 
 export function PhotoGallery({
@@ -43,6 +45,7 @@ export function PhotoGallery({
   onOpenLightbox,
   onDownload,
   onToggleLike,
+  onDelete,
 }: PhotoGalleryProps) {
   const [selectedCategory, setSelectedCategory] = useState<'All' | PhotoCategory>('All');
   const [searchTerm, setSearchTerm] = useState('');
@@ -50,8 +53,44 @@ export function PhotoGallery({
   const [slideIndex, setSlideIndex] = useState(0);
   const [autoPlay, setAutoPlay] = useState(false);
   const [failedImages, setFailedImages] = useState<Set<string>>(new Set());
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const touchStartX = useRef<number | null>(null);
   const topPhotoIdRef = useRef<string | undefined>(photos[0]?.id);
+  const confirmTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (confirmTimerRef.current !== null) {
+        window.clearTimeout(confirmTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleDeleteClick = async (photo: PhotoRecord) => {
+    if (photo.isFeatured || deletingId) return;
+    if (confirmDeleteId !== photo.id) {
+      setConfirmDeleteId(photo.id);
+      if (confirmTimerRef.current !== null) {
+        window.clearTimeout(confirmTimerRef.current);
+      }
+      confirmTimerRef.current = window.setTimeout(() => {
+        setConfirmDeleteId((prev) => (prev === photo.id ? null : prev));
+      }, 3800);
+      return;
+    }
+    if (confirmTimerRef.current !== null) {
+      window.clearTimeout(confirmTimerRef.current);
+      confirmTimerRef.current = null;
+    }
+    setDeletingId(photo.id);
+    setConfirmDeleteId(null);
+    try {
+      await onDelete(photo);
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const filteredPhotos = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -124,8 +163,8 @@ export function PhotoGallery({
   const activeSlide = filteredPhotos[slideIndex] || filteredPhotos[0];
 
   const viewOptions: { id: GalleryViewMode; label: string; icon: typeof SlidersHorizontal }[] = [
-    { id: 'slider', label: 'Slider', icon: SlidersHorizontal },
     { id: 'grid', label: 'Grid', icon: LayoutGrid },
+    { id: 'slider', label: 'Slider', icon: SlidersHorizontal },
     { id: 'compact', label: 'List', icon: List },
   ];
 
@@ -146,8 +185,8 @@ export function PhotoGallery({
               Photo Gallery
             </h2>
             <p className="text-sm sm:text-base text-ink-muted max-w-[60ch]">
-              Browse memories in Slider, Grid, or List view. Tap any frame to inspect full
-              resolution or download a copy straight to your device.
+              Browse memories in Grid, Slider, or List view. Tap any frame to inspect full
+              resolution, download a copy, or remove uploaded photos.
             </p>
           </div>
 
@@ -417,6 +456,29 @@ export function PhotoGallery({
                     <Download className="w-4 h-4" aria-hidden="true" />
                     <span>Download</span>
                   </button>
+
+                  {!activeSlide.isFeatured && (
+                    <button
+                      type="button"
+                      disabled={deletingId === activeSlide.id}
+                      onClick={() => void handleDeleteClick(activeSlide)}
+                      aria-label={`Delete ${activeSlide.title}`}
+                      className={`btn-3d min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap ${
+                        confirmDeleteId === activeSlide.id
+                          ? 'bg-red-600 text-white border-red-900 shadow-[0_3px_0_#7f1d1d]'
+                          : 'btn-3d-coral'
+                      } disabled:opacity-60`}
+                    >
+                      <Trash2 className="w-4 h-4" aria-hidden="true" />
+                      <span>
+                        {deletingId === activeSlide.id
+                          ? 'Deleting...'
+                          : confirmDeleteId === activeSlide.id
+                            ? 'Confirm'
+                            : 'Delete'}
+                      </span>
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -543,6 +605,29 @@ export function PhotoGallery({
                         <Download className="w-3 h-3" aria-hidden="true" />
                         <span>Save</span>
                       </button>
+
+                      {!photo.isFeatured && (
+                        <button
+                          type="button"
+                          disabled={deletingId === photo.id}
+                          onClick={() => void handleDeleteClick(photo)}
+                          aria-label={`Delete ${photo.title}`}
+                          className={`btn-3d inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${
+                            confirmDeleteId === photo.id
+                              ? 'bg-red-600 text-white border-red-900 shadow-[0_3px_0_#7f1d1d]'
+                              : 'btn-3d-coral'
+                          } disabled:opacity-60`}
+                        >
+                          <Trash2 className="w-3 h-3" aria-hidden="true" />
+                          <span>
+                            {deletingId === photo.id
+                              ? '...'
+                              : confirmDeleteId === photo.id
+                                ? 'Confirm'
+                                : 'Delete'}
+                          </span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 </article>
@@ -550,15 +635,12 @@ export function PhotoGallery({
             })}
           </div>
         ) : (
-          /* ======================== GRID VIEW ======================== */
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          /* ======================== GRID VIEW (2-COLUMN DOUBLE-SIDE ON MOBILE) ======================== */
+          <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-5">
             {filteredPhotos.map((photo, index) => {
               const isLiked = likedPhotoIds.has(photo.id);
-              const isWide =
-                index === 0 &&
-                filteredPhotos.length >= 2 &&
-                selectedCategory === 'All' &&
-                !searchTerm;
+              const isConfirming = confirmDeleteId === photo.id;
+              const isDeleting = deletingId === photo.id;
               const hasBroken = failedImages.has(photo.id);
               const gridTints = [
                 'bg-gradient-to-br from-amber-50 via-white to-rose-50',
@@ -571,21 +653,17 @@ export function PhotoGallery({
               return (
                 <article
                   key={photo.id}
-                  className={`zine-card relative rounded-xl p-3 sm:p-3.5 pb-4 flex flex-col ${gridBg} ${
-                    isWide ? 'lg:col-span-2' : ''
-                  }`}
+                  className={`zine-card relative rounded-xl p-2 sm:p-3.5 pb-2.5 sm:pb-4 flex flex-col min-w-0 ${gridBg}`}
                 >
                   <button
                     type="button"
                     onClick={() => onOpenLightbox(photo)}
-                    className={`relative w-full overflow-hidden rounded-lg border-2 border-ink bg-paper-alt cursor-pointer ${
-                      isWide ? 'aspect-[16/10]' : 'aspect-[4/3]'
-                    }`}
+                    className="relative w-full aspect-[4/3] overflow-hidden rounded-lg border-2 border-ink bg-paper-alt cursor-pointer"
                   >
                     {hasBroken ? (
-                      <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-mint via-butter to-peach p-6 text-center">
-                        <ImageIcon className="w-8 h-8 text-ink" aria-hidden="true" />
-                        <span className="font-display font-bold text-ink text-sm">
+                      <div className="w-full h-full flex flex-col items-center justify-center gap-1.5 bg-gradient-to-br from-mint via-butter to-peach p-3 text-center">
+                        <ImageIcon className="w-6 h-6 sm:w-8 sm:h-8 text-ink" aria-hidden="true" />
+                        <span className="font-display font-bold text-ink text-[11px] sm:text-sm line-clamp-2">
                           {photo.title}
                         </span>
                       </div>
@@ -600,77 +678,104 @@ export function PhotoGallery({
                         className="w-full h-full object-cover object-center"
                       />
                     )}
-                    <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/70 to-transparent pointer-events-none" />
-                    <span className="date-stamp absolute bottom-2 right-2.5 text-xs font-semibold">
+                    <div className="absolute inset-x-0 bottom-0 h-12 sm:h-16 bg-gradient-to-t from-black/70 to-transparent pointer-events-none" />
+                    <span className="date-stamp absolute bottom-1.5 right-1.5 sm:bottom-2 sm:right-2.5 text-[10px] sm:text-xs font-semibold">
                       {photo.dateTaken}
                     </span>
                   </button>
 
-                  <div className="pt-3.5 flex-1 flex flex-col justify-between gap-3">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-muted font-mono mb-1">
-                        <span>{photo.category}</span>
+                  <div className="pt-2 sm:pt-3.5 flex-1 flex flex-col justify-between gap-2 sm:gap-3 min-w-0">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-x-1.5 text-[10px] sm:text-xs text-ink-muted font-mono mb-0.5 sm:mb-1 truncate">
+                        <span className="truncate">{photo.category}</span>
                         {photo.location && (
                           <>
-                            <span aria-hidden="true">·</span>
-                            <span>{photo.location}</span>
+                            <span aria-hidden="true" className="hidden sm:inline">·</span>
+                            <span className="hidden sm:inline truncate">{photo.location}</span>
                           </>
                         )}
                       </div>
-                      <h3 className="font-display text-lg font-bold text-ink leading-snug">
+                      <h3 className="font-display text-xs sm:text-lg font-bold text-ink leading-snug line-clamp-2 break-words">
                         {photo.title}
                       </h3>
                       {photo.caption && (
-                        <p className="text-sm text-ink-muted mt-1 line-clamp-2 leading-relaxed">
+                        <p className="hidden sm:block text-sm text-ink-muted mt-1 line-clamp-2 leading-relaxed">
                           {photo.caption}
                         </p>
                       )}
                     </div>
 
-                    <div className="pt-3 border-t border-ink/15 flex flex-wrap items-center justify-between gap-2">
-                      <button
-                        type="button"
-                        onClick={() => onToggleLike(photo)}
-                        disabled={photo.isFeatured}
-                        title={
-                          photo.isFeatured
-                            ? 'Starter archive photo'
-                            : isLiked
-                              ? 'Remove heart'
-                              : 'Heart this memory'
-                        }
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border border-ink/25 text-xs font-semibold tabular-nums transition-colors ${
-                          photo.isFeatured
-                            ? 'bg-paper-alt text-ink-muted cursor-default'
-                            : isLiked
-                              ? 'bg-peach text-coral border-coral cursor-pointer'
-                              : 'bg-white text-ink hover:bg-peach cursor-pointer'
-                        }`}
-                      >
-                        <Heart
-                          className={`w-3.5 h-3.5 ${isLiked ? 'fill-current' : ''}`}
-                          aria-hidden="true"
-                        />
-                        <span>{photo.likesCount}</span>
-                      </button>
+                    <div className="pt-2 sm:pt-3 border-t border-ink/15 space-y-1.5 sm:space-y-2">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onToggleLike(photo)}
+                          disabled={photo.isFeatured}
+                          title={
+                            photo.isFeatured
+                              ? 'Starter archive photo'
+                              : isLiked
+                                ? 'Remove heart'
+                                : 'Heart this memory'
+                          }
+                          className={`inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-md border border-ink/25 text-[11px] sm:text-xs font-semibold tabular-nums transition-colors ${
+                            photo.isFeatured
+                              ? 'bg-paper-alt text-ink-muted cursor-default'
+                              : isLiked
+                                ? 'bg-peach text-coral border-coral cursor-pointer'
+                                : 'bg-white text-ink hover:bg-peach cursor-pointer'
+                          }`}
+                        >
+                          <Heart
+                            className={`w-3 h-3 sm:w-3.5 sm:h-3.5 ${isLiked ? 'fill-current' : ''}`}
+                            aria-hidden="true"
+                          />
+                          <span>{photo.likesCount}</span>
+                        </button>
 
-                      <div className="flex items-center gap-2">
                         <button
                           type="button"
                           onClick={() => onOpenLightbox(photo)}
-                          className="btn-3d btn-3d-white inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer whitespace-nowrap"
+                          className="btn-3d btn-3d-white inline-flex items-center gap-1 px-2 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold cursor-pointer whitespace-nowrap"
                         >
-                          <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                          <Eye className="w-3 h-3 sm:w-3.5 sm:h-3.5" aria-hidden="true" />
                           <span>View</span>
                         </button>
+                      </div>
+
+                      <div
+                        className={`grid gap-1.5 ${
+                          photo.isFeatured ? 'grid-cols-1' : 'grid-cols-2'
+                        }`}
+                      >
                         <button
                           type="button"
                           onClick={() => onDownload(photo)}
-                          className="btn-3d btn-3d-mustard inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer whitespace-nowrap"
+                          aria-label={`Download ${photo.title}`}
+                          className="btn-3d btn-3d-mustard min-h-[34px] sm:min-h-[38px] inline-flex items-center justify-center gap-1 px-1.5 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold cursor-pointer whitespace-nowrap"
                         >
-                          <Download className="w-3.5 h-3.5" aria-hidden="true" />
-                          <span>Download</span>
+                          <Download className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
+                          <span className="truncate">Save</span>
                         </button>
+
+                        {!photo.isFeatured && (
+                          <button
+                            type="button"
+                            disabled={isDeleting}
+                            onClick={() => void handleDeleteClick(photo)}
+                            aria-label={`Delete ${photo.title}`}
+                            className={`btn-3d min-h-[34px] sm:min-h-[38px] inline-flex items-center justify-center gap-1 px-1.5 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold cursor-pointer whitespace-nowrap ${
+                              isConfirming
+                                ? 'bg-red-600 text-white border-red-900 shadow-[0_3px_0_#7f1d1d]'
+                                : 'btn-3d-coral'
+                            } disabled:opacity-60`}
+                          >
+                            <Trash2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
+                            <span className="truncate">
+                              {isDeleting ? '...' : isConfirming ? 'Confirm' : 'Delete'}
+                            </span>
+                          </button>
+                        )}
                       </div>
                     </div>
                   </div>

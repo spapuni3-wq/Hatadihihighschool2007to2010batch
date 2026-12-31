@@ -2,19 +2,14 @@ import {
   Database,
   Image as ImageIcon,
   MessageSquare,
-  Shield,
   UserPlus,
 } from 'lucide-react';
 
 interface MobileNavBarProps {
-  onOpenAdmin: () => void;
   onOpenRegister: () => void;
 }
 
-export function MobileNavBar({
-  onOpenAdmin,
-  onOpenRegister,
-}: MobileNavBarProps) {
+export function MobileNavBar({ onOpenRegister }: MobileNavBarProps) {
   return (
     <nav
       aria-label="Mobile quick navigation"
@@ -22,7 +17,7 @@ export function MobileNavBar({
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
     >
       <div className="h-[3px] w-full rainbow-bar" aria-hidden="true" />
-      <div className="grid grid-cols-5 h-16 items-center">
+      <div className="grid grid-cols-4 h-16 items-center">
         <a
           href="#friends-db"
           className="flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-blue-300 active:bg-white/10 h-full transition-colors"
@@ -58,15 +53,6 @@ export function MobileNavBar({
           <MessageSquare className="w-5 h-5" aria-hidden="true" />
           <span>Board</span>
         </a>
-
-        <button
-          type="button"
-          onClick={onOpenAdmin}
-          className="flex flex-col items-center justify-center gap-0.5 text-[11px] font-bold text-violet-300 active:bg-white/10 h-full cursor-pointer transition-colors"
-        >
-          <Shield className="w-5 h-5" aria-hidden="true" />
-          <span>Admin</span>
-        </button>
       </div>
     </nav>
   );
