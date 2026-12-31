@@ -53,44 +53,8 @@ export function PhotoGallery({
   const [slideIndex, setSlideIndex] = useState(0);
   const [autoPlay, setAutoPlay] = useState(false);
   const [failedImages, setFailedImages] = useState<Set<string>>(new Set());
-  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
   const touchStartX = useRef<number | null>(null);
   const topPhotoIdRef = useRef<string | undefined>(photos[0]?.id);
-  const confirmTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (confirmTimerRef.current !== null) {
-        window.clearTimeout(confirmTimerRef.current);
-      }
-    };
-  }, []);
-
-  const handleDeleteClick = async (photo: PhotoRecord) => {
-    if (photo.isFeatured || deletingId) return;
-    if (confirmDeleteId !== photo.id) {
-      setConfirmDeleteId(photo.id);
-      if (confirmTimerRef.current !== null) {
-        window.clearTimeout(confirmTimerRef.current);
-      }
-      confirmTimerRef.current = window.setTimeout(() => {
-        setConfirmDeleteId((prev) => (prev === photo.id ? null : prev));
-      }, 3800);
-      return;
-    }
-    if (confirmTimerRef.current !== null) {
-      window.clearTimeout(confirmTimerRef.current);
-      confirmTimerRef.current = null;
-    }
-    setDeletingId(photo.id);
-    setConfirmDeleteId(null);
-    try {
-      await onDelete(photo);
-    } finally {
-      setDeletingId(null);
-    }
-  };
 
   const filteredPhotos = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -460,23 +424,12 @@ export function PhotoGallery({
                   {!activeSlide.isFeatured && (
                     <button
                       type="button"
-                      disabled={deletingId === activeSlide.id}
-                      onClick={() => void handleDeleteClick(activeSlide)}
+                      onClick={() => void onDelete(activeSlide)}
                       aria-label={`Delete ${activeSlide.title}`}
-                      className={`btn-3d min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap ${
-                        confirmDeleteId === activeSlide.id
-                          ? 'bg-red-600 text-white border-red-900 shadow-[0_3px_0_#7f1d1d]'
-                          : 'btn-3d-coral'
-                      } disabled:opacity-60`}
+                      className="btn-3d btn-3d-coral min-h-[42px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold cursor-pointer whitespace-nowrap"
                     >
                       <Trash2 className="w-4 h-4" aria-hidden="true" />
-                      <span>
-                        {deletingId === activeSlide.id
-                          ? 'Deleting...'
-                          : confirmDeleteId === activeSlide.id
-                            ? 'Confirm'
-                            : 'Delete'}
-                      </span>
+                      <span>Delete</span>
                     </button>
                   )}
                 </div>
@@ -609,23 +562,12 @@ export function PhotoGallery({
                       {!photo.isFeatured && (
                         <button
                           type="button"
-                          disabled={deletingId === photo.id}
-                          onClick={() => void handleDeleteClick(photo)}
+                          onClick={() => void onDelete(photo)}
                           aria-label={`Delete ${photo.title}`}
-                          className={`btn-3d inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer ${
-                            confirmDeleteId === photo.id
-                              ? 'bg-red-600 text-white border-red-900 shadow-[0_3px_0_#7f1d1d]'
-                              : 'btn-3d-coral'
-                          } disabled:opacity-60`}
+                          className="btn-3d btn-3d-coral inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer"
                         >
                           <Trash2 className="w-3 h-3" aria-hidden="true" />
-                          <span>
-                            {deletingId === photo.id
-                              ? '...'
-                              : confirmDeleteId === photo.id
-                                ? 'Confirm'
-                                : 'Delete'}
-                          </span>
+                          <span>Delete</span>
                         </button>
                       )}
                     </div>
@@ -639,8 +581,6 @@ export function PhotoGallery({
           <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-5">
             {filteredPhotos.map((photo, index) => {
               const isLiked = likedPhotoIds.has(photo.id);
-              const isConfirming = confirmDeleteId === photo.id;
-              const isDeleting = deletingId === photo.id;
               const hasBroken = failedImages.has(photo.id);
               const gridTints = [
                 'bg-gradient-to-br from-amber-50 via-white to-rose-50',
@@ -761,19 +701,12 @@ export function PhotoGallery({
                         {!photo.isFeatured && (
                           <button
                             type="button"
-                            disabled={isDeleting}
-                            onClick={() => void handleDeleteClick(photo)}
+                            onClick={() => void onDelete(photo)}
                             aria-label={`Delete ${photo.title}`}
-                            className={`btn-3d min-h-[34px] sm:min-h-[38px] inline-flex items-center justify-center gap-1 px-1.5 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold cursor-pointer whitespace-nowrap ${
-                              isConfirming
-                                ? 'bg-red-600 text-white border-red-900 shadow-[0_3px_0_#7f1d1d]'
-                                : 'btn-3d-coral'
-                            } disabled:opacity-60`}
+                            className="btn-3d btn-3d-coral min-h-[34px] sm:min-h-[38px] inline-flex items-center justify-center gap-1 px-1.5 sm:px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold cursor-pointer whitespace-nowrap"
                           >
                             <Trash2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" aria-hidden="true" />
-                            <span className="truncate">
-                              {isDeleting ? '...' : isConfirming ? 'Confirm' : 'Delete'}
-                            </span>
+                            <span className="truncate">Delete</span>
                           </button>
                         )}
                       </div>

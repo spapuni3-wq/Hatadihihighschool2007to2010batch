@@ -1064,28 +1064,14 @@ export function AdminPanel({
                                 <span>{isEditing ? 'Close' : 'Edit'}</span>
                               </button>
                             )}
-                            {confirmDeleteId === `photo-${photo.id}` ? (
-                              <button
-                                type="button"
-                                disabled={busyId === photo.id}
-                                onClick={() =>
-                                  void runAction(photo.id, () => onDeletePhoto(photo))
-                                }
-                                className="btn-3d btn-3d-coral inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
-                              >
-                                <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                                <span>Confirm</span>
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteId(`photo-${photo.id}`)}
-                                className="btn-3d btn-3d-coral inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                                <span>Delete</span>
-                              </button>
-                            )}
+                            <button
+                              type="button"
+                              onClick={() => void onDeletePhoto(photo)}
+                              className="btn-3d btn-3d-coral inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Delete</span>
+                            </button>
                           </div>
                         </div>
 

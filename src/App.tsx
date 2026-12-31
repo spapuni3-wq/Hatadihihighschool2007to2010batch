@@ -15,6 +15,7 @@ import { FriendsDatabaseSection } from './components/FriendsDatabaseSection';
 import { MobileNavBar } from './components/MobileNavBar';
 import { RegisterModal } from './components/RegisterModal';
 import { AddPhotoModal } from './components/AddPhotoModal';
+import { DeletePhotoModal } from './components/DeletePhotoModal';
 import { Footer } from './components/Footer';
 import { FEATURED_MESSAGES, FEATURED_PHOTOS } from './data/starterContent';
 import {
@@ -81,6 +82,8 @@ function ScrapbookContent() {
   );
   const [registerOpen, setRegisterOpen] = useState(false);
   const [activeLightboxId, setActiveLightboxId] = useState<string | null>(null);
+  const [pendingDeletePhoto, setPendingDeletePhoto] = useState<PhotoRecord | null>(null);
+  const [deletingPhotoBusy, setDeletingPhotoBusy] = useState(false);
   const [toast, setToast] = useState<ToastNotice | null>(null);
 
   useEffect(() => {
@@ -280,6 +283,25 @@ function ScrapbookContent() {
     }
   };
 
+  const requestDeletePhoto = useCallback((photo: PhotoRecord) => {
+    if (photo.isFeatured) return;
+    setPendingDeletePhoto(photo);
+  }, []);
+
+  const handleConfirmDeleteAndUpdate = async (photo: PhotoRecord) => {
+    if (photo.isFeatured || deletingPhotoBusy) return;
+    setDeletingPhotoBusy(true);
+    try {
+      await handleDeletePhoto(photo);
+      setPendingDeletePhoto(null);
+      setUploadOpen(true);
+    } catch {
+      // Error toast already shown inside handleDeletePhoto; keep popup closed only on success
+    } finally {
+      setDeletingPhotoBusy(false);
+    }
+  };
+
   const handleToggleLike = async (photo: PhotoRecord) => {
     if (photo.isFeatured) return;
     if (!user) {
@@ -455,7 +477,9 @@ function ScrapbookContent() {
             onInspectPhoto={(photo) => setActiveLightboxId(photo.id)}
             onDownloadPhoto={(photo) => void handleDownloadPhoto(photo)}
             onUpdatePhoto={handleUpdatePhoto}
-            onDeletePhoto={handleDeletePhoto}
+            onDeletePhoto={async (photo) => {
+              requestDeletePhoto(photo);
+            }}
             onUpdateMessage={handleUpdateMessage}
             onDeleteMessage={handleDeleteMessage}
             onUpdateMember={handleUpdateMember}
@@ -491,13 +515,7 @@ function ScrapbookContent() {
               onOpenLightbox={(photo) => setActiveLightboxId(photo.id)}
               onDownload={(photo) => void handleDownloadPhoto(photo)}
               onToggleLike={(photo) => void handleToggleLike(photo)}
-              onDelete={async (photo) => {
-                try {
-                  await handleDeletePhoto(photo);
-                } catch {
-                  // Toast already shown inside handleDeletePhoto
-                }
-              }}
+              onDelete={(photo) => requestDeletePhoto(photo)}
             />
 
             <FriendsDatabaseSection
@@ -567,13 +585,16 @@ function ScrapbookContent() {
         }}
         onDownload={(photo) => void handleDownloadPhoto(photo)}
         onToggleLike={(photo) => void handleToggleLike(photo)}
-        onDelete={async (photo) => {
-          try {
-            await handleDeletePhoto(photo);
-          } catch {
-            // Toast already shown inside handleDeletePhoto
-          }
+        onDelete={(photo) => requestDeletePhoto(photo)}
+      />
+
+      <DeletePhotoModal
+        photo={pendingDeletePhoto}
+        deleting={deletingPhotoBusy}
+        onCancel={() => {
+          if (!deletingPhotoBusy) setPendingDeletePhoto(null);
         }}
+        onConfirmDeleteAndUpdate={handleConfirmDeleteAndUpdate}
       />
 
       {toast && (
